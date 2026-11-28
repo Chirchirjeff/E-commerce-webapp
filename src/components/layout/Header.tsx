@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { useAuthStore } from '@/stores/authStore'
 import { useCartStore } from '@/stores/cartStore'
 import { useSwitchAccount } from '@/hooks/useSwitchAccount'
@@ -19,8 +20,23 @@ export function Header() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16 gap-4">
           {/* Left: Logo / Brand */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <div className="text-2xl font-bold text-primary-600">Shop</div>
+          <Link href="/" className="flex items-center shrink-0" aria-label="Quzaurban — home">
+            <Image
+              src="/brand/QU_navbar_light_mode_black_wheels_256w.png"
+              alt="Quzaurban"
+              width={128}
+              height={36}
+              className="block dark:hidden h-9 w-auto"
+              priority
+            />
+            <Image
+              src="/brand/QU_navbar_dark_mode_white_wheels_256w.png"
+              alt="Quzaurban"
+              width={128}
+              height={36}
+              className="hidden dark:block h-9 w-auto"
+              priority
+            />
           </Link>
 
           {/* Center: Back to Shop */}

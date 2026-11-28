@@ -5,8 +5,21 @@ import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 
 export const metadata: Metadata = {
-  title: 'Shop',
-  description: 'Shop online from your favorite sellers',
+  title: {
+    default: 'Quzaurban — Your Marketplace, Simplified',
+    template: '%s | Quzaurban',
+  },
+  description: 'Shop from verified local sellers on Quzaurban — Kenya\'s multivendor marketplace.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_STOREFRONT_URL ?? 'https://quzaurban.com'),
+  openGraph: {
+    siteName: 'Quzaurban',
+    type: 'website',
+    locale: 'en_KE',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    site: '@quzaurban',
+  },
 }
 
 export default function RootLayout({

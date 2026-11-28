@@ -2,6 +2,7 @@
 
 import { FormEvent, Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import Button from '@/components/ui/Button'
 import { CheckoutProgress } from '@/components/checkout/CheckoutProgress'
@@ -27,6 +28,8 @@ function CheckoutAccountPageContent() {
   const [purpose, setPurpose] = useState<'LOGIN' | 'VERIFY_EMAIL'>('LOGIN')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  /** Server-side lockout countdown in seconds (UX only; enforcement is server-side). */
+  const [lockoutSeconds, setLockoutSeconds] = useState(0)
 
   const requestedNext = searchParams.get('next')
   const nextPath = requestedNext?.startsWith('/') && !requestedNext.startsWith('//')
@@ -34,6 +37,20 @@ function CheckoutAccountPageContent() {
     : '/checkout/delivery'
 
   useEffect(() => { if (token) router.replace(nextPath) }, [token, nextPath, router])
+
+  // Countdown timer for account lockout (UX only; enforcement is server-side)
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return
+    const id = setInterval(() => {
+      setLockoutSeconds((s) => {
+        if (s <= 1) { clearInterval(id); setError(''); return 0 }
+        return s - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [lockoutSeconds])
+
+  const isLocked = lockoutSeconds > 0
 
   const resetHref = `/reset-password?email=${encodeURIComponent(email.trim())}&next=${encodeURIComponent(nextPath)}`
 
@@ -57,6 +74,13 @@ function CheckoutAccountPageContent() {
       setCode(''); attemptedCode.current = null
       setMode('verify')
     } catch (err) {
+      const data = (err as any)?.response?.data
+      if (typeof data?.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0) {
+        setLockoutSeconds(data.retryAfterSeconds)
+      } else if ((err as any)?.response?.status === 429) {
+        const h = Number((err as any)?.response?.headers?.['retry-after'])
+        setLockoutSeconds(h > 0 ? h : 60)
+      }
       const msg = message(err)
       // Email already registered — switch to login mode automatically so the
       // buyer doesn't have to find and click the toggle themselves.
@@ -109,9 +133,28 @@ function CheckoutAccountPageContent() {
   return (
     <div className="max-w-md mx-auto px-4 py-12">
       <CheckoutProgress current="account" />
-      <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-900">{mode === 'verify' ? 'Check your email' : nextPath === '/checkout/delivery' ? 'Continue to checkout' : nextPath.startsWith('/track') || nextPath.startsWith('/order') ? 'Sign in to track your order' : 'Sign in to your account'}</h1>
-        <p className="text-sm text-gray-600 mt-2 mb-6">{mode === 'verify' ? `We sent a six-digit code to ${email}.` : 'Sign in with your verified buyer account.'}</p>
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
+        {/* Logo */}
+        <div className="flex justify-center mb-5">
+          <Image
+            src="/brand/QU_logo_light_mode.svg"
+            alt="Quzaurban"
+            width={110}
+            height={40}
+            className="block dark:hidden h-10 w-auto"
+            priority
+          />
+          <Image
+            src="/brand/QU_logo_dark_mode.svg"
+            alt="Quzaurban"
+            width={110}
+            height={40}
+            className="hidden dark:block h-10 w-auto"
+            priority
+          />
+        </div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{mode === 'verify' ? 'Check your email' : nextPath === '/checkout/delivery' ? 'Continue to checkout' : nextPath.startsWith('/track') || nextPath.startsWith('/order') ? 'Sign in to track your order' : 'Sign in to your account'}</h1>
+        <p className="text-sm text-gray-600 dark:text-slate-400 mt-2 mb-6">{mode === 'verify' ? `We sent a six-digit code to ${email}.` : 'Sign in with your verified buyer account.'}</p>
         {error && <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"><p>{error}</p>{mode === 'register' && error.toLowerCase().includes('already exists') && <Link href={resetHref} className="mt-2 inline-block font-medium underline">Reset this account&apos;s password</Link>}</div>}
         {mode === 'verify' ? (
           <form onSubmit={submitCode} className="space-y-4">

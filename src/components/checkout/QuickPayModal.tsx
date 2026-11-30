@@ -3,35 +3,67 @@
 /**
  * QuickPayModal
  *
- * One-sheet M-Pesa checkout for exactly the order it is given — it never reads
- * the cart itself.
+ * Single-step M-Pesa checkout sheet.
  *
- * - source 'buyNow': express single-item purchase (Buy Now). The cart is not
- *   touched, before or after payment. A quantity stepper (bounded by stock) is
- *   shown in the sheet.
- * - source 'cart':   the cart page passes the cart's items. The cart is cleared
- *   by /checkout/processing once payment succeeds.
+ * Fields collected from every buyer (no multi-step, no account required):
+ *   1. Pickup / delivery location  — dropdown (Nairobi CBD · Kasarani · Rongai)
+ *   2. Full name                   — used to verify identity when picking up
+ *   3. M-Pesa / contact phone      — STK push target + contact number
+ *   4. Email for receipt           — optional; always shown (guests + auth)
  *
- * Buyer states:
- * - Signed in with a complete default address → only confirm the M-Pesa number.
- * - Guest / incomplete profile → name, M-Pesa number, town, street/building,
- *   plus an optional email for the receipt.
+ * - source 'buyNow': express single-item purchase. Cart is untouched.
+ * - source 'cart':   cart items are cleared by /checkout/processing on success.
  *
- * After the STK push is sent the order snapshot (incl. source) is saved to
- * checkoutStore and the buyer is navigated to /checkout/processing.
+ * After the STK push is sent the order snapshot is saved to checkoutStore
+ * and the buyer is navigated to /checkout/processing.
  */
 
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, ChevronDown, Lock, Minus, Plus, X } from 'lucide-react'
+import { BadgeCheck, ChevronDown, Lock, MapPin, Minus, Plus, X } from 'lucide-react'
 import { Product } from '@/types'
 import { CheckoutSource, useCheckoutStore } from '@/stores/checkoutStore'
 import { useAuthStore } from '@/stores/authStore'
 import { mpesaAPI } from '@/lib/api'
 import { effectivePrice, formatPrice, validateKenyanPhone } from '@/lib/utils'
 import { StarRating, formatReviewCount } from '@/components/ui/StarRating'
+
+// ── Pickup locations ──────────────────────────────────────────────────────────
+
+export interface PickupLocation {
+  id: string
+  label: string
+  /** Used as deliveryAddress in the order */
+  address: string
+  /** Used as deliveryCity + deliveryState */
+  city: string
+  zip: string
+}
+
+export const PICKUP_LOCATIONS: PickupLocation[] = [
+  {
+    id: 'nairobi-cbd',
+    label: 'Nairobi CBD',
+    address: 'Nairobi CBD Pickup Point',
+    city: 'Nairobi',
+    zip: '00100',
+  },
+  {
+    id: 'kasarani',
+    label: 'Kasarani',
+    address: 'Kasarani Pickup Point',
+    city: 'Kasarani, Nairobi',
+    zip: '00300',
+  },
+  {
+    id: 'rongai',
+    label: 'Rongai',
+    address: 'Rongai Pickup Point',
+    city: 'Rongai, Kajiado',
+    zip: '00511',
+  },
+]
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -100,30 +132,30 @@ function Spinner({ size = 18 }: { size?: number }) {
 
 const inputBase =
   'w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-green-500 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500'
-const inputOk = 'border-gray-300 dark:border-slate-600'
+const inputOk  = 'border-gray-300 dark:border-slate-600'
 const inputErr = 'border-red-500'
 const labelCls = 'mb-1 block text-xs font-medium text-gray-700 dark:text-slate-300'
 
-type FieldErrors = Partial<Record<'name' | 'mpesa' | 'city' | 'email', string>>
+type FieldErrors = Partial<Record<'location' | 'name' | 'mpesa' | 'email', string>>
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath }: QuickPayModalProps) {
-  const router = useRouter()
+export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalProps) {
+  const router  = useRouter()
   const titleId = useId()
   const fieldId = useId()
 
-  const setCheckoutRequestId = useCheckoutStore((state) => state.setCheckoutRequestId)
-  const setOrderNumber       = useCheckoutStore((state) => state.setOrderNumber)
-  const setMpesaPhone        = useCheckoutStore((state) => state.setMpesaPhone)
-  const setShopToken         = useCheckoutStore((state) => state.setShopToken)
-  const setDelivery          = useCheckoutStore((state) => state.setDelivery)
-  const setPendingPayment    = useCheckoutStore((state) => state.setPendingPayment)
-  const savedDelivery        = useCheckoutStore((state) => state.delivery)
-  const savedDeliveryBuyerId = useCheckoutStore((state) => state.deliveryBuyerId)
-  const savedMpesaPhone      = useCheckoutStore((state) => state.mpesaPhone)
+  const setCheckoutRequestId = useCheckoutStore((s) => s.setCheckoutRequestId)
+  const setOrderNumber       = useCheckoutStore((s) => s.setOrderNumber)
+  const setMpesaPhone        = useCheckoutStore((s) => s.setMpesaPhone)
+  const setShopToken         = useCheckoutStore((s) => s.setShopToken)
+  const setDelivery          = useCheckoutStore((s) => s.setDelivery)
+  const setPendingPayment    = useCheckoutStore((s) => s.setPendingPayment)
+  const savedDelivery        = useCheckoutStore((s) => s.delivery)
+  const savedDeliveryBuyerId = useCheckoutStore((s) => s.deliveryBuyerId)
+  const savedMpesaPhone      = useCheckoutStore((s) => s.mpesaPhone)
 
-  const user = useAuthStore((state) => state.user)
+  const user            = useAuthStore((s) => s.user)
   const isAuthenticated = !!user
 
   const defaultAddress = useMemo(
@@ -131,37 +163,25 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
     [user]
   )
 
-  // Signed-in buyers with a complete default address only confirm the M-Pesa number.
-  const hasFullDetails = !!(
-    isAuthenticated &&
-    defaultAddress &&
-    (user.name || defaultAddress.recipientName) &&
-    defaultAddress.addressLine &&
-    defaultAddress.city
-  )
-
   const isBuyNow = source === 'buyNow'
 
   // ── Form state ──────────────────────────────────────────────────────────────
-  const [name, setName]       = useState('')
-  const [email, setEmail]     = useState('')
-  const [address, setAddress] = useState('')
-  const [city, setCity]       = useState('')
+  const [locationId, setLocationId] = useState<string>(PICKUP_LOCATIONS[0].id)
+  const [name, setName]             = useState('')
+  const [email, setEmail]           = useState('')
   const [mpesaPhone, setMpesaPhoneState] = useState('')
-  const [buyNowQty, setBuyNowQty] = useState(1)
-  const [editDetails, setEditDetails] = useState(false)
-  const [errors, setErrors]   = useState<FieldErrors>({})
-  const [loading, setLoading] = useState(false)
-  const [error, setError]     = useState('')
+  const [buyNowQty, setBuyNowQty]   = useState(1)
+  const [errors, setErrors]         = useState<FieldErrors>({})
+  const [loading, setLoading]       = useState(false)
+  const [error, setError]           = useState('')
 
-  const sheetRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
+  const sheetRef    = useRef<HTMLDivElement>(null)
+  const onCloseRef  = useRef(onClose)
   onCloseRef.current = onClose
-  const loadingRef = useRef(loading)
+  const loadingRef  = useRef(loading)
   loadingRef.current = loading
 
-  // Lock body scroll while open; restore whatever was there (e.g. a product
-  // modal underneath that also locks scrolling).
+  // Lock body scroll while open
   useEffect(() => {
     if (!isOpen) return
     const previous = document.body.style.overflow
@@ -169,7 +189,7 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
     return () => { document.body.style.overflow = previous }
   }, [isOpen])
 
-  // Escape closes (unless a payment request is in flight)
+  // Escape closes (unless a payment is in flight)
   useEffect(() => {
     if (!isOpen) return
     const previouslyFocused = document.activeElement as HTMLElement | null
@@ -190,24 +210,29 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
   const initialQty = order.items[0]
     ? Math.max(1, Math.min(order.items[0].quantity, stockOf(order.items[0].product)))
     : 1
+
   useEffect(() => {
     if (!isOpen) return
     setErrors({})
     setError('')
     setLoading(false)
-    setEditDetails(false)
     setBuyNowQty(initialQty)
 
-    // Details typed on a previous attempt (e.g. a cancelled M-Pesa prompt),
-    // only when they belong to the same buyer (or the same guest session).
+    // Restore saved details from previous attempt (same buyer / same guest session)
     const saved = savedDelivery && savedDeliveryBuyerId === (user?.id ?? null) ? savedDelivery : null
+
+    // Try to restore the previously chosen location
+    if (saved?.deliveryCity) {
+      const match = PICKUP_LOCATIONS.find(
+        (l) => l.city === saved.deliveryCity || l.id === saved.deliveryCity
+      )
+      if (match) setLocationId(match.id)
+    }
+
     const profilePhone = user?.phone || defaultAddress?.phone || ''
     setName(user?.name || defaultAddress?.recipientName || saved?.customerName || '')
-    setEmail(user ? '' : saved?.customerEmail || '')
-    setAddress(defaultAddress?.addressLine || (saved?.deliveryAddress !== 'To be confirmed' ? saved?.deliveryAddress : '') || '')
-    setCity(defaultAddress?.city || saved?.deliveryCity || '')
+    setEmail(saved?.customerEmail || (isAuthenticated ? user?.email || '' : ''))
     setMpesaPhoneState((saved && savedMpesaPhone) || profilePhone || saved?.customerPhone || '')
-    // Only reset when opened — not on every order/profile re-render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
 
@@ -227,31 +252,28 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
   const items: QuickPayLineItem[] = isBuyNow && order.items[0]
     ? [{ ...order.items[0], quantity: buyNowQty }]
     : order.items
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const total      = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const singleProduct = items.length === 1 ? items[0].product : null
-  const buyNowMax = order.items[0] ? stockOf(order.items[0].product) : 1
-  const overStock = items.find((item) => item.quantity > stockOf(item.product))
+  const buyNowMax  = order.items[0] ? stockOf(order.items[0].product) : 1
+  const overStock  = items.find((item) => item.quantity > stockOf(item.product))
 
-  const showForm = !hasFullDetails || editDetails
-  const cleanMpesa = mpesaPhone.replace(/\s+/g, '')
-  const returnPath = signInReturnPath
-    ?? (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/')
-  const signInHref = `/checkout/account?next=${encodeURIComponent(returnPath)}`
+  const selectedLocation = PICKUP_LOCATIONS.find((l) => l.id === locationId) ?? PICKUP_LOCATIONS[0]
+  const cleanMpesa       = mpesaPhone.replace(/\s+/g, '')
 
+  // ── Validation ──────────────────────────────────────────────────────────────
   const validate = (): FieldErrors => {
     const next: FieldErrors = {}
+    if (!locationId) next.location = 'Choose a pickup location'
+    if (!name.trim()) next.name = 'Enter your full name'
     const phoneErr = validateKenyanPhone(mpesaPhone)
     if (phoneErr) next.mpesa = phoneErr
-    if (showForm) {
-      if (!name.trim()) next.name = 'Enter your name'
-      if (!city.trim()) next.city = 'Enter your town or city'
-    }
-    if (!isAuthenticated && email.trim() && !EMAIL_RE.test(email.trim())) {
+    if (email.trim() && !EMAIL_RE.test(email.trim())) {
       next.email = 'Enter a valid email, or leave it blank'
     }
     return next
   }
 
+  // ── Submit ──────────────────────────────────────────────────────────────────
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (loading) return
@@ -270,34 +292,19 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
     setError('')
     setLoading(true)
 
-    let contactName: string
-    let deliveryAddress: string
-    let deliveryCity: string
-    let deliveryState: string
-    let deliveryZip: string
+    const contactName  = name.trim()
+    const contactEmail: string | null = email.trim() || (isAuthenticated ? user!.email || null : null)
 
-    if (hasFullDetails && defaultAddress && !editDetails) {
-      contactName     = user!.name || defaultAddress.recipientName
-      deliveryAddress = defaultAddress.addressLine
-      deliveryCity    = defaultAddress.city
-      deliveryState   = defaultAddress.state || defaultAddress.city
-      deliveryZip     = defaultAddress.postalCode || '00100'
-    } else {
-      contactName     = name.trim()
-      deliveryAddress = address.trim() || 'To be confirmed'
-      deliveryCity    = city.trim()
-      deliveryState   = deliveryCity
-      deliveryZip     = defaultAddress?.postalCode || '00100'
-    }
-    // Email must be a valid address or null — the API rejects an empty string.
-    const contactEmail: string | null = isAuthenticated
-      ? user!.email || null
-      : email.trim() || null
+    // Map the chosen pickup location to the delivery fields the backend expects
+    const deliveryAddress = selectedLocation.address
+    const deliveryCity    = selectedLocation.city
+    const deliveryState   = 'Nairobi'
+    const deliveryZip     = selectedLocation.zip
 
     setDelivery({
-      customerName: contactName,
-      customerEmail: contactEmail || '',
-      customerPhone: cleanMpesa,
+      customerName:    contactName,
+      customerEmail:   contactEmail || '',
+      customerPhone:   cleanMpesa,
       deliveryAddress,
       deliveryCity,
       deliveryState,
@@ -309,9 +316,9 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
         phoneNumber: cleanMpesa,
         amount: total,
         orderPayload: {
-          customerName: contactName,
-          customerEmail: contactEmail,
-          customerPhone: cleanMpesa,
+          customerName:    contactName,
+          customerEmail:   contactEmail,
+          customerPhone:   cleanMpesa,
           deliveryAddress,
           deliveryCity,
           deliveryState,
@@ -328,8 +335,6 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
       })
 
       if (order.shopToken) setShopToken(order.shopToken)
-      // Snapshot what was charged and where it came from; /checkout/processing
-      // reads this to show the amount and to decide whether to clear the cart.
       setPendingPayment({
         source,
         amount: total,
@@ -386,7 +391,10 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
               </h2>
               {order.shopName && (
                 <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400">
-                  <span className="truncate">Sold by <span className="font-medium text-gray-700 dark:text-slate-200">{order.shopName}</span></span>
+                  <span className="truncate">
+                    Sold by{' '}
+                    <span className="font-medium text-gray-700 dark:text-slate-200">{order.shopName}</span>
+                  </span>
                   {order.shopVerified && (
                     <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30">
                       <BadgeCheck className="h-3 w-3" aria-hidden="true" />
@@ -416,7 +424,7 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
             <section aria-label="Order summary" className="rounded-xl border border-gray-200 dark:border-slate-700">
               <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-slate-800">
                 {items.map((item) => {
-                  const stock = stockOf(item.product)
+                  const stock    = stockOf(item.product)
                   const lowStock = stock > 0 && stock <= LOW_STOCK_THRESHOLD
                   return (
                     <li key={item.product.id} className="flex gap-3 p-3">
@@ -447,10 +455,12 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
                 })}
               </ul>
 
-              {/* Quantity stepper (Buy Now only) */}
+              {/* Quantity stepper — Buy Now only */}
               {isBuyNow && order.items[0] && (
                 <div className="flex items-center justify-between border-t border-gray-100 px-3 py-2 dark:border-slate-800">
-                  <span id={`${fieldId}-qty`} className="text-xs font-medium text-gray-700 dark:text-slate-300">Quantity</span>
+                  <span id={`${fieldId}-qty`} className="text-xs font-medium text-gray-700 dark:text-slate-300">
+                    Quantity
+                  </span>
                   <div role="group" aria-labelledby={`${fieldId}-qty`} className="flex items-center gap-1">
                     <button
                       type="button"
@@ -477,7 +487,7 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
                 </div>
               )}
 
-              {/* Real rating for a single product — only when it has reviews */}
+              {/* Rating row — single product with reviews */}
               {singleProduct && (singleProduct.reviewCount ?? 0) > 0 && (
                 <div className="flex items-center gap-1.5 border-t border-gray-100 px-3 py-2 text-xs text-gray-500 dark:border-slate-800 dark:text-slate-400">
                   <StarRating rating={singleProduct.averageRating ?? 0} size="sm" />
@@ -489,64 +499,65 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
               )}
             </section>
 
+            {/* ── Global error ── */}
             {error && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
                 {error}
               </div>
             )}
 
-            {/* ── Delivery details ── */}
-            {hasFullDetails && defaultAddress && !editDetails && (
-              <div className="flex items-start justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                <div className="min-w-0 text-sm">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Deliver to</p>
-                  <p className="truncate font-medium text-gray-900 dark:text-slate-100">{user!.name || defaultAddress.recipientName}</p>
-                  <p className="truncate text-xs text-gray-500 dark:text-slate-400">
-                    {defaultAddress.addressLine}, {defaultAddress.city}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditDetails(true)}
-                  className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+            {/* ── Pickup location ── */}
+            <div>
+              <label htmlFor={`${fieldId}-location`} className={labelCls}>
+                <MapPin className="mb-0.5 mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                Pickup / delivery location
+              </label>
+              <div className="relative">
+                <select
+                  id={`${fieldId}-location`}
+                  value={locationId}
+                  onChange={(e) => { setLocationId(e.target.value); setErrors((x) => ({ ...x, location: undefined })) }}
+                  className={`${fieldClass(errors.location)} cursor-pointer appearance-none pr-9`}
+                  disabled={loading}
+                  data-autofocus
+                  aria-invalid={!!errors.location}
+                  aria-describedby={errors.location ? `${fieldId}-location-err` : undefined}
                 >
-                  Change
-                  <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                </button>
+                  {PICKUP_LOCATIONS.map((loc) => (
+                    <option key={loc.id} value={loc.id}>{loc.label}</option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
               </div>
-            )}
+              {errors.location && (
+                <p id={`${fieldId}-location-err`} className="mt-1 text-xs text-red-600">{errors.location}</p>
+              )}
+            </div>
 
-            {!isAuthenticated && (
-              <p className="text-xs text-gray-500 dark:text-slate-400">
-                No account needed.{' '}
-                <Link href={signInHref} className="font-medium text-primary-600 hover:underline dark:text-primary-400">
-                  Have an account? Sign in for faster checkout
-                </Link>
-              </p>
-            )}
+            {/* ── Full name ── */}
+            <div>
+              <label htmlFor={`${fieldId}-name`} className={labelCls}>
+                Full name <span className="font-normal text-gray-400 dark:text-slate-500">(as on your ID — for parcel pickup)</span>
+              </label>
+              <input
+                id={`${fieldId}-name`}
+                type="text"
+                value={name}
+                onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })) }}
+                className={fieldClass(errors.name)}
+                autoComplete="name"
+                placeholder="e.g. Jane Kamau"
+                aria-invalid={!!errors.name}
+                aria-describedby={errors.name ? `${fieldId}-name-err` : undefined}
+                disabled={loading}
+              />
+              {errors.name && <p id={`${fieldId}-name-err`} className="mt-1 text-xs text-red-600">{errors.name}</p>}
+            </div>
 
-            {showForm && (
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor={`${fieldId}-name`} className={labelCls}>Full name</label>
-                  <input
-                    id={`${fieldId}-name`}
-                    type="text"
-                    value={name}
-                    onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })) }}
-                    className={fieldClass(errors.name)}
-                    autoComplete="name"
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? `${fieldId}-name-err` : undefined}
-                    disabled={loading}
-                    data-autofocus
-                  />
-                  {errors.name && <p id={`${fieldId}-name-err`} className="mt-1 text-xs text-red-600">{errors.name}</p>}
-                </div>
-              </div>
-            )}
-
-            {/* M-Pesa number — always shown; doubles as the contact phone */}
+            {/* ── M-Pesa / contact phone ── */}
             <div>
               <label htmlFor={`${fieldId}-mpesa`} className={labelCls}>M-Pesa phone number</label>
               <input
@@ -557,73 +568,35 @@ export function QuickPayModal({ isOpen, onClose, order, source, signInReturnPath
                 onChange={(e) => { setMpesaPhoneState(e.target.value); setErrors((x) => ({ ...x, mpesa: undefined })) }}
                 className={`${fieldClass(errors.mpesa)} py-3 text-base`}
                 autoComplete="tel"
+                placeholder="07XX XXX XXX"
                 aria-invalid={!!errors.mpesa}
                 aria-describedby={errors.mpesa ? `${fieldId}-mpesa-err` : undefined}
                 disabled={loading}
-                {...(!showForm ? { 'data-autofocus': true } : {})}
               />
               {errors.mpesa && <p id={`${fieldId}-mpesa-err`} className="mt-1 text-xs text-red-600">{errors.mpesa}</p>}
             </div>
 
-            {showForm && (
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor={`${fieldId}-city`} className={labelCls}>Town / city</label>
-                  <input
-                    id={`${fieldId}-city`}
-                    type="text"
-                    value={city}
-                    onChange={(e) => { setCity(e.target.value); setErrors((x) => ({ ...x, city: undefined })) }}
-                    className={fieldClass(errors.city)}
-                    autoComplete="address-level2"
-                    aria-invalid={!!errors.city}
-                    aria-describedby={errors.city ? `${fieldId}-city-err` : undefined}
-                    disabled={loading}
-                  />
-                  {errors.city && <p id={`${fieldId}-city-err`} className="mt-1 text-xs text-red-600">{errors.city}</p>}
-                </div>
-                <div>
-                  <label htmlFor={`${fieldId}-address`} className={labelCls}>
-                    Street / building <span className="font-normal text-gray-400 dark:text-slate-500">(optional)</span>
-                  </label>
-                  <input
-                    id={`${fieldId}-address`}
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className={fieldClass()}
-                    autoComplete="street-address"
-                    disabled={loading}
-                  />
-                </div>
-                {!isAuthenticated && (
-                  <div>
-                    <label htmlFor={`${fieldId}-email`} className={labelCls}>
-                      Email for your receipt <span className="font-normal text-gray-400 dark:text-slate-500">(optional)</span>
-                    </label>
-                    <input
-                      id={`${fieldId}-email`}
-                      type="email"
-                      inputMode="email"
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined })) }}
-                      className={fieldClass(errors.email)}
-                      autoComplete="email"
-                      aria-invalid={!!errors.email}
-                      aria-describedby={errors.email ? `${fieldId}-email-err` : undefined}
-                      disabled={loading}
-                    />
-                    {errors.email && <p id={`${fieldId}-email-err`} className="mt-1 text-xs text-red-600">{errors.email}</p>}
-                  </div>
-                )}
-                {editDetails && (
-                  <p className="text-xs text-gray-500 dark:text-slate-400">
-                    These details are used for this order only.{' '}
-                    <Link href="/account" className="text-primary-600 underline dark:text-primary-400">Manage saved addresses</Link>
-                  </p>
-                )}
-              </div>
-            )}
+            {/* ── Email for receipt ── */}
+            <div>
+              <label htmlFor={`${fieldId}-email`} className={labelCls}>
+                Email for receipt{' '}
+                <span className="font-normal text-gray-400 dark:text-slate-500">(optional)</span>
+              </label>
+              <input
+                id={`${fieldId}-email`}
+                type="email"
+                inputMode="email"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined })) }}
+                className={fieldClass(errors.email)}
+                autoComplete="email"
+                placeholder="you@example.com"
+                aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? `${fieldId}-email-err` : undefined}
+                disabled={loading}
+              />
+              {errors.email && <p id={`${fieldId}-email-err`} className="mt-1 text-xs text-red-600">{errors.email}</p>}
+            </div>
 
             {/* ── Total + pay ── */}
             <div className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">

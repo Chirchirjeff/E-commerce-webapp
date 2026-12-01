@@ -39,6 +39,8 @@ export interface PickupLocation {
   /** Used as deliveryCity + deliveryState */
   city: string
   zip: string
+  /** Delivery fee in KES — charged on top of the item total. */
+  fee: number
 }
 
 export const PICKUP_LOCATIONS: PickupLocation[] = [
@@ -48,6 +50,7 @@ export const PICKUP_LOCATIONS: PickupLocation[] = [
     address: 'Nairobi CBD Pickup Point',
     city: 'Nairobi',
     zip: '00100',
+    fee: 5,
   },
   {
     id: 'kasarani',
@@ -55,6 +58,7 @@ export const PICKUP_LOCATIONS: PickupLocation[] = [
     address: 'Kasarani Pickup Point',
     city: 'Kasarani, Nairobi',
     zip: '00300',
+    fee: 3,
   },
   {
     id: 'rongai',
@@ -62,6 +66,7 @@ export const PICKUP_LOCATIONS: PickupLocation[] = [
     address: 'Rongai Pickup Point',
     city: 'Rongai, Kajiado',
     zip: '00511',
+    fee: 7,
   },
 ]
 
@@ -252,12 +257,14 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
   const items: QuickPayLineItem[] = isBuyNow && order.items[0]
     ? [{ ...order.items[0], quantity: buyNowQty }]
     : order.items
-  const total      = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const singleProduct = items.length === 1 ? items[0].product : null
   const buyNowMax  = order.items[0] ? stockOf(order.items[0].product) : 1
   const overStock  = items.find((item) => item.quantity > stockOf(item.product))
 
   const selectedLocation = PICKUP_LOCATIONS.find((l) => l.id === locationId) ?? PICKUP_LOCATIONS[0]
+  const deliveryFee      = selectedLocation.fee
+  const itemsTotal       = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const total            = itemsTotal + deliveryFee
   const cleanMpesa       = mpesaPhone.replace(/\s+/g, '')
 
   // ── Validation ──────────────────────────────────────────────────────────────
@@ -524,13 +531,24 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
                   aria-describedby={errors.location ? `${fieldId}-location-err` : undefined}
                 >
                   {PICKUP_LOCATIONS.map((loc) => (
-                    <option key={loc.id} value={loc.id}>{loc.label}</option>
+                    <option key={loc.id} value={loc.id}>
+                      {loc.label} · delivery {formatPrice(loc.fee)}
+                    </option>
                   ))}
                 </select>
                 <ChevronDown
                   className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
                   aria-hidden="true"
                 />
+              </div>
+              {/* Auto-populated delivery fee for the chosen location */}
+              <div className="mt-1.5 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-slate-800/60">
+                <span className="text-gray-500 dark:text-slate-400">
+                  Delivery to {selectedLocation.label}
+                </span>
+                <span className="font-semibold text-gray-900 dark:text-slate-100">
+                  {formatPrice(deliveryFee)}
+                </span>
               </div>
               {errors.location && (
                 <p id={`${fieldId}-location-err`} className="mt-1 text-xs text-red-600">{errors.location}</p>
@@ -598,10 +616,20 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
               {errors.email && <p id={`${fieldId}-email-err`} className="mt-1 text-xs text-red-600">{errors.email}</p>}
             </div>
 
-            {/* ── Total + pay ── */}
-            <div className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
-              <span className="text-sm font-medium text-green-800 dark:text-green-300">Total to pay now</span>
-              <span className="text-lg font-bold text-green-900 dark:text-green-200">{formatPrice(total)}</span>
+            {/* ── Total breakdown + pay ── */}
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
+              <div className="flex items-center justify-between text-sm text-green-800 dark:text-green-300">
+                <span>Items subtotal</span>
+                <span>{formatPrice(itemsTotal)}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between text-sm text-green-800 dark:text-green-300">
+                <span>Delivery to {selectedLocation.label}</span>
+                <span>{formatPrice(deliveryFee)}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-green-200 pt-2 dark:border-green-700">
+                <span className="text-sm font-semibold text-green-900 dark:text-green-100">Total</span>
+                <span className="text-lg font-bold text-green-900 dark:text-green-200">{formatPrice(total)}</span>
+              </div>
             </div>
 
             <div>

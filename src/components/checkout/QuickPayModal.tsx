@@ -171,7 +171,8 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
   const isBuyNow = source === 'buyNow'
 
   // ── Form state ──────────────────────────────────────────────────────────────
-  const [locationId, setLocationId] = useState<string>(PICKUP_LOCATIONS[0].id)
+  // No default: the user must actively choose a pickup station.
+  const [locationId, setLocationId] = useState<string>('')
   const [name, setName]             = useState('')
   const [email, setEmail]           = useState('')
   const [mpesaPhone, setMpesaPhoneState] = useState('')
@@ -226,12 +227,14 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
     // Restore saved details from previous attempt (same buyer / same guest session)
     const saved = savedDelivery && savedDeliveryBuyerId === (user?.id ?? null) ? savedDelivery : null
 
-    // Try to restore the previously chosen location
+    // Try to restore the previously chosen location; leave empty if no match.
     if (saved?.deliveryCity) {
       const match = PICKUP_LOCATIONS.find(
         (l) => l.city === saved.deliveryCity || l.id === saved.deliveryCity
       )
-      if (match) setLocationId(match.id)
+      setLocationId(match?.id ?? '')
+    } else {
+      setLocationId('')
     }
 
     const profilePhone = user?.phone || defaultAddress?.phone || ''
@@ -261,8 +264,8 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
   const buyNowMax  = order.items[0] ? stockOf(order.items[0].product) : 1
   const overStock  = items.find((item) => item.quantity > stockOf(item.product))
 
-  const selectedLocation = PICKUP_LOCATIONS.find((l) => l.id === locationId) ?? PICKUP_LOCATIONS[0]
-  const deliveryFee      = selectedLocation.fee
+  const selectedLocation = PICKUP_LOCATIONS.find((l) => l.id === locationId) ?? null
+  const deliveryFee      = selectedLocation?.fee ?? 0
   const itemsTotal       = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const total            = itemsTotal + deliveryFee
   const cleanMpesa       = mpesaPhone.replace(/\s+/g, '')
@@ -270,7 +273,7 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
   // ── Validation ──────────────────────────────────────────────────────────────
   const validate = (): FieldErrors => {
     const next: FieldErrors = {}
-    if (!locationId) next.location = 'Choose a pickup location'
+    if (!locationId) next.location = 'Please choose your desired pickup station'
     if (!name.trim()) next.name = 'Enter your full name'
     const phoneErr = validateKenyanPhone(mpesaPhone)
     if (phoneErr) next.mpesa = phoneErr
@@ -303,10 +306,10 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
     const contactEmail: string | null = email.trim() || (isAuthenticated ? user!.email || null : null)
 
     // Map the chosen pickup location to the delivery fields the backend expects
-    const deliveryAddress = selectedLocation.address
-    const deliveryCity    = selectedLocation.city
+    const deliveryAddress = selectedLocation!.address
+    const deliveryCity    = selectedLocation!.city
     const deliveryState   = 'Nairobi'
-    const deliveryZip     = selectedLocation.zip
+    const deliveryZip     = selectedLocation!.zip
 
     setDelivery({
       customerName:    contactName,
@@ -513,48 +516,6 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
               </div>
             )}
 
-            {/* ── Pickup location ── */}
-            <div>
-              <label htmlFor={`${fieldId}-location`} className={labelCls}>
-                <MapPin className="mb-0.5 mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                Pickup / delivery location
-              </label>
-              <div className="relative">
-                <select
-                  id={`${fieldId}-location`}
-                  value={locationId}
-                  onChange={(e) => { setLocationId(e.target.value); setErrors((x) => ({ ...x, location: undefined })) }}
-                  className={`${fieldClass(errors.location)} cursor-pointer appearance-none pr-9`}
-                  disabled={loading}
-                  data-autofocus
-                  aria-invalid={!!errors.location}
-                  aria-describedby={errors.location ? `${fieldId}-location-err` : undefined}
-                >
-                  {PICKUP_LOCATIONS.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.label} · delivery {formatPrice(loc.fee)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
-                  aria-hidden="true"
-                />
-              </div>
-              {/* Auto-populated delivery fee for the chosen location */}
-              <div className="mt-1.5 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-slate-800/60">
-                <span className="text-gray-500 dark:text-slate-400">
-                  Delivery to {selectedLocation.label}
-                </span>
-                <span className="font-semibold text-gray-900 dark:text-slate-100">
-                  {formatPrice(deliveryFee)}
-                </span>
-              </div>
-              {errors.location && (
-                <p id={`${fieldId}-location-err`} className="mt-1 text-xs text-red-600">{errors.location}</p>
-              )}
-            </div>
-
             {/* ── Full name ── */}
             <div>
               <label htmlFor={`${fieldId}-name`} className={labelCls}>
@@ -568,6 +529,7 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
                 className={fieldClass(errors.name)}
                 autoComplete="name"
                 placeholder="e.g. Jane Kamau"
+                data-autofocus
                 aria-invalid={!!errors.name}
                 aria-describedby={errors.name ? `${fieldId}-name-err` : undefined}
                 disabled={loading}
@@ -616,6 +578,49 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
               {errors.email && <p id={`${fieldId}-email-err`} className="mt-1 text-xs text-red-600">{errors.email}</p>}
             </div>
 
+            {/* ── Pickup / delivery location (below the contact details) ── */}
+            <div>
+              <label htmlFor={`${fieldId}-location`} className={labelCls}>
+                <MapPin className="mb-0.5 mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+                Pickup / delivery location
+              </label>
+              <div className="relative">
+                <select
+                  id={`${fieldId}-location`}
+                  value={locationId}
+                  onChange={(e) => { setLocationId(e.target.value); setErrors((x) => ({ ...x, location: undefined })) }}
+                  className={`${fieldClass(errors.location)} cursor-pointer appearance-none pr-9`}
+                  disabled={loading}
+                  aria-invalid={!!errors.location}
+                  aria-describedby={errors.location ? `${fieldId}-location-err` : undefined}
+                >
+                  <option value="" disabled>Choose your pickup station…</option>
+                  {PICKUP_LOCATIONS.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.label} · delivery {formatPrice(loc.fee)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
+              </div>
+              {selectedLocation && (
+                <div className="mt-1.5 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-slate-800/60">
+                  <span className="text-gray-500 dark:text-slate-400">
+                    Delivery to {selectedLocation.label}
+                  </span>
+                  <span className="font-semibold text-gray-900 dark:text-slate-100">
+                    {formatPrice(deliveryFee)}
+                  </span>
+                </div>
+              )}
+              {errors.location && (
+                <p id={`${fieldId}-location-err`} className="mt-1 text-xs text-red-600">{errors.location}</p>
+              )}
+            </div>
+
             {/* ── Total breakdown + pay ── */}
             <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
               <div className="flex items-center justify-between text-sm text-green-800 dark:text-green-300">
@@ -623,8 +628,8 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
                 <span>{formatPrice(itemsTotal)}</span>
               </div>
               <div className="mt-1 flex items-center justify-between text-sm text-green-800 dark:text-green-300">
-                <span>Delivery to {selectedLocation.label}</span>
-                <span>{formatPrice(deliveryFee)}</span>
+                <span>Delivery to {selectedLocation?.label ?? '—'}</span>
+                <span>{selectedLocation ? formatPrice(deliveryFee) : '—'}</span>
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-green-200 pt-2 dark:border-green-700">
                 <span className="text-sm font-semibold text-green-900 dark:text-green-100">Total</span>

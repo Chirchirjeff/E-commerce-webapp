@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Sparkles, Store, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Store, X } from 'lucide-react'
 import { ShopHeader, ShopHeaderSkeleton } from '@/components/layout/ShopHeader'
 import { ProductGrid } from '@/components/products/ProductGrid'
 import { CategoryBar } from '@/components/products/CategoryBar'
@@ -221,7 +221,6 @@ export default function StorefrontPage() {
         <div id="shop-products" className="mb-6 flex scroll-mt-48 flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-2xl">
-              {!isFiltering && <Sparkles className="h-5 w-5 text-accent-500" aria-hidden="true" />}
               {sectionTitle}
             </h2>
             {!productsLoading && (

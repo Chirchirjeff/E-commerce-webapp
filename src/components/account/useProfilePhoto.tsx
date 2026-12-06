@@ -13,9 +13,15 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'i
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 
 /**
- * Checks a chosen photo before upload. Some browsers report HEIC files with an
- * empty type, so the extension is used to give them the right one — the
- * server checks the type it is sent.
+ * Checks a chosen photo before upload.
+ *
+ * iOS often reports HEIC files with an empty MIME type or
+ * 'application/octet-stream' — the extension is used to give them the right
+ * one.  The server checks the magic bytes it receives, not the MIME the
+ * client declared.
+ *
+ * Also guards against zero-byte files, which some browsers produce when a
+ * user cancels mid-selection.
  */
 function preparePhoto(file: File): { file: File } | { error: string } {
   let prepared = file
@@ -26,9 +32,12 @@ function preparePhoto(file: File): { file: File } | { error: string } {
   if (!ALLOWED_TYPES.includes(prepared.type)) {
     return { error: 'That file type isn’t supported. Choose a JPG, PNG, WebP or HEIC photo.' }
   }
+  if (prepared.size === 0) {
+    return { error: 'That file appears to be empty. Choose a valid photo.' }
+  }
   if (prepared.size > MAX_AVATAR_BYTES) {
     const mb = (prepared.size / (1024 * 1024)).toFixed(1)
-    return { error: `That photo is ${mb} MB. Choose one that's 5 MB or smaller.` }
+    return { error: `That photo is ${mb} MB. Choose one that’s 5 MB or smaller.` }
   }
   return { file: prepared }
 }

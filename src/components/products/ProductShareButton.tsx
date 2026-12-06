@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Share2, Copy, Check, AlertCircle } from 'lucide-react'
 import { productLinksAPI } from '@/lib/api'
+import { buildShareUrl } from '@/lib/utmParams'
 
 interface ProductShareButtonProps {
   productId: string
@@ -28,7 +29,7 @@ export function ProductShareButton({
   const [isLoading, setIsLoading] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [shareLink, setShareLink] = useState<string | null>(null)
+  const [baseLink, setBaseLink] = useState<string | null>(null) // untagged /link/<token> URL
 
   const baseUrl =
     typeof window !== 'undefined'
@@ -47,8 +48,7 @@ export function ProductShareButton({
       })
 
       if (response.data && response.data.token) {
-        const fullLink = `${baseUrl}/link/${response.data.token}`
-        setShareLink(fullLink)
+        setBaseLink(`${baseUrl}/link/${response.data.token}`)
       } else {
         throw new Error('Failed to generate link')
       }
@@ -63,10 +63,11 @@ export function ProductShareButton({
   }
 
   const handleCopyLink = async () => {
-    if (!shareLink) return
+    if (!baseLink) return
 
     try {
-      await navigator.clipboard.writeText(shareLink)
+      // Copied links are tagged as direct shares.
+      await navigator.clipboard.writeText(buildShareUrl(baseLink, 'direct_share'))
       setIsCopied(true)
       setTimeout(() => setIsCopied(false), 2000)
     } catch (err) {
@@ -93,7 +94,7 @@ export function ProductShareButton({
       <button
         onClick={() => {
           setIsOpen(!isOpen)
-          if (!shareLink && !isOpen) {
+          if (!baseLink && !isOpen) {
             handleGenerateLink()
           }
         }}
@@ -119,14 +120,14 @@ export function ProductShareButton({
               </div>
             )}
 
-            {shareLink ? (
+            {baseLink ? (
               <div className="space-y-3">
-                {/* Link Display */}
+                {/* Link Display — tagged as a direct share (copy/QR use) */}
                 <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
                   <p className="text-xs text-gray-600 mb-2">Shareable Link:</p>
                   <div className="flex items-center gap-2">
                     <code className="text-xs text-gray-700 break-all flex-1">
-                      {shareLink}
+                      {buildShareUrl(baseLink, 'direct_share')}
                     </code>
                     <button
                       onClick={handleCopyLink}
@@ -142,7 +143,8 @@ export function ProductShareButton({
                   </div>
                 </div>
 
-                {/* Share Options */}
+                {/* Share Options — each channel gets its own utm_source so
+                    analytics can tell which platform brought the buyer. */}
                 <div className="space-y-2">
                   <p className="text-xs text-gray-600 font-medium">Share on:</p>
                   <div className="flex gap-2 flex-wrap">
@@ -150,22 +152,22 @@ export function ProductShareButton({
                       {
                         name: 'WhatsApp',
                         icon: '💬',
-                        url: `https://wa.me/?text=${encodeURIComponent(shareLink)}`,
+                        url: `https://wa.me/?text=${encodeURIComponent(buildShareUrl(baseLink, 'whatsapp'))}`,
                       },
                       {
                         name: 'Facebook',
                         icon: '👍',
-                        url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink)}`,
+                        url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(buildShareUrl(baseLink, 'facebook'))}`,
                       },
                       {
                         name: 'Twitter',
                         icon: '𝕏',
-                        url: `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareLink)}`,
+                        url: `https://twitter.com/intent/tweet?url=${encodeURIComponent(buildShareUrl(baseLink, 'twitter'))}`,
                       },
                       {
                         name: 'Email',
                         icon: '📧',
-                        url: `mailto:?subject=Check out: ${productName}&body=${encodeURIComponent(shareLink)}`,
+                        url: `mailto:?subject=Check out: ${productName}&body=${encodeURIComponent(buildShareUrl(baseLink, 'email'))}`,
                       },
                     ].map((platform) => (
                       <a

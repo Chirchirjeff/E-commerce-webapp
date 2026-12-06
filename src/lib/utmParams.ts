@@ -21,6 +21,52 @@ export interface UtmParams {
 }
 
 const STORAGE_KEY = 'utm_params'
+const FALLBACK_STORAGE_KEY = 'utm_fallback_sent'
+
+/**
+ * Referrer → UTM source mapping. Used as a fallback when a visitor arrives
+ * with NO utm params in the URL (e.g. someone pasted a bare link in WhatsApp
+ * or Instagram). Social in-app browsers often strip document.referrer, so this
+ * catches only part of the traffic — the primary mechanism is tagging share
+ * links with utm params at share time (see ProductShareButton).
+ */
+const REFERRER_MAP: Record<string, string> = {
+  'whatsapp.com': 'whatsapp',
+  'instagram.com': 'instagram',
+  'facebook.com': 'facebook',
+  'm.facebook.com': 'facebook',
+  'l.facebook.com': 'facebook',
+  'tiktok.com': 'tiktok',
+  'twitter.com': 'twitter',
+  'x.com': 'twitter',
+  't.co': 'twitter',
+  'linkedin.com': 'linkedin',
+  'snapchat.com': 'snapchat',
+  'youtube.com': 'youtube',
+  'youtu.be': 'youtube',
+  'pinterest.com': 'pinterest',
+  'reddit.com': 'reddit',
+  'google.com': 'google',
+  'google.co.ke': 'google',
+  'bing.com': 'bing',
+  'duckduckgo.com': 'duckduckgo',
+  'mail.google.com': 'email',
+  'outlook.live.com': 'email',
+}
+
+/** Derive { utm_source, utm_medium } from document.referrer, if recognized. */
+export function deriveUtmFromReferrer(referrer?: string | null): Partial<UtmParams> | null {
+  if (!referrer) return null
+  try {
+    const host = new URL(referrer).hostname.replace(/^www\./, '').toLowerCase()
+    const source = REFERRER_MAP[host]
+    if (!source) return null
+    const medium = source === 'email' ? 'email' : source === 'google' || source === 'bing' || source === 'duckduckgo' ? 'organic' : 'referral'
+    return { utm_source: source, utm_medium: medium }
+  } catch {
+    return null
+  }
+}
 
 /** Read the five utm_* values from a URLSearchParams instance. */
 export function extractUtmParams(searchParams: URLSearchParams): UtmParams | null {
@@ -61,17 +107,41 @@ export function getStoredUtmParams(): UtmParams | null {
  * - Saves them to sessionStorage.
  * - Fires a fire-and-forget POST to the backend visit endpoint.
  *
- * Safe to call on every render; the POST is only sent when utm_source is
- * present AND the params differ from what is already stored (prevents
+ * When `fallbackSource` is true and the URL carries no utm_source, the source
+ * is derived from document.referrer (e.g. a WhatsApp webview) so the visit is
+ * still attributed. Referrer-derived visits are only sent once per tab to
+ * avoid duplicates.
+ *
+ * Safe to call on every render; the POST is only sent when a source is
+ * available AND the params differ from what is already stored (prevents
  * duplicate rows on React re-renders / Strict Mode double-invocations).
  */
 export function captureUtmParams(
   searchParamsString: string,
-  options?: { shopId?: string; referer?: string },
+  options?: { shopId?: string; referer?: string; fallbackSource?: boolean },
 ) {
   if (typeof window === 'undefined') return // SSR guard
 
-  const params = extractUtmParams(new URLSearchParams(searchParamsString))
+  let params = extractUtmParams(new URLSearchParams(searchParamsString))
+
+  if (!params && options?.fallbackSource) {
+    // No utm params in the URL — try to attribute via the referrer.
+    const derived = deriveUtmFromReferrer(options?.referer ?? document.referrer)
+    if (derived?.utm_source) {
+      const raw = sessionStorage.getItem(FALLBACK_STORAGE_KEY)
+      if (raw) return // already sent a referrer-derived visit this tab
+      try {
+        sessionStorage.setItem(FALLBACK_STORAGE_KEY, derived.utm_source)
+      } catch {
+        // ignore
+      }
+      params = {
+        utm_source: derived.utm_source,
+        utm_medium: derived.utm_medium,
+      }
+    }
+  }
+
   if (!params) return
 
   // Avoid duplicate POSTs: skip if the same params are already stored
@@ -105,4 +175,28 @@ export function captureUtmParams(
   }).catch(() => {
     // Silently swallow network errors — UTM tracking must never break UX
   })
+}
+
+/**
+ * Append UTM params to a link before sharing it, so the destination visit is
+ * attributable. Without this, links shared to WhatsApp/Instagram carry no
+ * utm_source and the visit is never recorded.
+ *
+ * Example: buildShareUrl('https://quza.shop/link/abc', 'whatsapp')
+ *   → https://quza.shop/link/abc?utm_source=whatsapp&utm_medium=social&utm_content=share
+ */
+export function buildShareUrl(
+  baseUrl: string,
+  platform: string,
+  campaign = 'seller_share',
+): string {
+  const params = new URLSearchParams({
+    utm_source: platform,
+    utm_medium: 'social',
+    utm_campaign: campaign,
+    utm_content: 'share',
+  })
+  // Preserve any existing query string on the base URL (e.g. a token).
+  const joiner = baseUrl.includes('?') ? '&' : '?'
+  return `${baseUrl}${joiner}${params.toString()}`
 }

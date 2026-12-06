@@ -42,11 +42,19 @@ export default function ProductLinkPage() {
 
           // Capture UTM params in sessionStorage and fire the platform-wide
           // visit event (covers cases where the link was not a tracked token).
-          captureUtmParams(searchParams.toString(), { shopId: product.shopId })
+          // Falls back to referrer detection when the link had no utm params.
+          captureUtmParams(searchParams.toString(), {
+            shopId: product.shopId,
+            fallbackSource: true,
+          })
 
-          // Redirect to the product detail page
+          // Redirect to the product detail page, preserving any utm_* params
+          // so downstream pages keep the attribution context.
           // Format: /{shopToken}/products/{productId}
-          const productUrl = `/${product.shopId}/products/${product.id}`
+          const utmSuffix = searchParams.toString()
+            ? `?${searchParams.toString()}`
+            : ''
+          const productUrl = `/${product.shopId}/products/${product.id}${utmSuffix}`
           router.push(productUrl)
         } else {
           throw new Error('Failed to resolve product link')

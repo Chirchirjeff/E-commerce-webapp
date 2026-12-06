@@ -39,11 +39,24 @@ export default function StorefrontPage() {
   const itemsPerPage = 20
 
   // ── Shop data ──────────────────────────────────────────────────────────────
+  // Only the utm_* params are forwarded to the resolve call — category/search
+  // filters are storefront-local and irrelevant to the backend.
+  const utmQuery = (() => {
+    const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+    const sp = new URLSearchParams(searchParams.toString())
+    const utm = new URLSearchParams()
+    utmKeys.forEach((k) => {
+      const v = sp.get(k)
+      if (v) utm.append(k, v)
+    })
+    return utm.toString()
+  })()
+
   const {
     data: shopData,
     isLoading: shopLoading,
     error: shopError,
-  } = useShop(token)
+  } = useShop(token, utmQuery || undefined)
 
   // Remember this storefront so "Continue Shopping" can return here later,
   // even after the cart is cleared by a purchase.
@@ -52,9 +65,10 @@ export default function StorefrontPage() {
     if (shopData && token) setLastShopToken(token)
   }, [shopData, token, setLastShopToken])
 
-  // Capture UTM params on first visit — fire-and-forget, never blocks render
+  // Capture UTM params on first visit — fire-and-forget, never blocks render.
+  // Falls back to referrer detection when no utm_source is in the URL.
   useEffect(() => {
-    captureUtmParams(searchParams.toString(), { shopId: shopData?.id })
+    captureUtmParams(searchParams.toString(), { shopId: shopData?.id, fallbackSource: true })
   }, [searchParams, shopData?.id])
 
   // ── Categories ─────────────────────────────────────────────────────────────

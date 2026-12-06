@@ -52,8 +52,15 @@ apiClient.interceptors.response.use(
 // ========================================
 
 export const shopAPI = {
-  resolveLinkByToken: (tokenOrSlug: string) =>
-    apiClient.get(`/shop-links/resolve/${tokenOrSlug}`),
+  /**
+   * Resolve a shop link by token/slug. Pass the current URL's query string
+   * (or at least its utm_* params) so the backend records them on the
+   * ShopLinkVisit row — otherwise UTM data is lost on storefront entry.
+   */
+  resolveLinkByToken: (tokenOrSlug: string, utmQuery?: string) => {
+    const qs = utmQuery ? `?${utmQuery}` : ''
+    return apiClient.get(`/shop-links/resolve/${tokenOrSlug}${qs}`)
+  },
 
   getShopByToken: (tokenOrSlug: string) =>
     apiClient.get(`/shop-links/${tokenOrSlug}`),

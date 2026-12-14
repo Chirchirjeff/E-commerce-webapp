@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Store } from 'lucide-react'
 import { useShopHref } from '@/hooks/useShopHref'
 import { StorefrontSkeleton } from '@/components/skeletons/PageSkeletons'
 
@@ -26,14 +26,31 @@ export default function HomePage() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-16 text-center">
-      <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50">
-        <Store className="h-8 w-8 text-primary-600" aria-hidden="true" />
+    <div className="grid min-h-[70vh] lg:grid-cols-2">
+      <div className="flex items-center px-4 py-16 sm:px-10 lg:px-16">
+        <div className="max-w-md">
+          <h1 className="text-4xl font-medium leading-tight tracking-tight text-gray-900 dark:text-white sm:text-5xl">
+            Open a shop link to start shopping
+          </h1>
+          <p className="mt-5 text-lg leading-relaxed text-gray-600 dark:text-slate-300">
+            Shops on Quzaurban are reached through the link the seller shares with you. Open that link again to continue shopping.
+          </p>
+        </div>
       </div>
-      <h1 className="text-2xl font-bold text-gray-900">Open a shop to start shopping</h1>
-      <p className="mt-2 text-gray-600">
-        Shops on Quzaurban are reached through the link the seller shares with you. Open that link again to continue shopping.
-      </p>
+
+      <figure className="relative min-h-[18rem]">
+        <Image
+          src="/images/maasai-market.jpg"
+          alt="Rows of stalls selling clothes, bags and crafts at a Maasai Market in Nairobi"
+          fill
+          priority
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="object-cover"
+        />
+        <figcaption className="absolute bottom-0 right-0 bg-black/60 px-2 py-1 text-[11px] text-white">
+          Photo: Aliceinthealice / Wikimedia Commons, CC BY 4.0
+        </figcaption>
+      </figure>
     </div>
   )
 }

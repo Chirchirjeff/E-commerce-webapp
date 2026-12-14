@@ -51,7 +51,7 @@ export function ShopCover({ src, alt, priority = false, sizes = '100vw', foregro
           priority={priority}
           className="scale-110 object-cover object-center blur-2xl"
         />
-        <div className="absolute inset-0 bg-black/25" />
+        <div className="absolute inset-0 bg-black/20" />
       </div>
 
       {/* Foreground: the whole cover, never cropped. */}

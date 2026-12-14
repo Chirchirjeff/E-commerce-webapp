@@ -67,8 +67,8 @@ export function ProductCardCarousel({
         src={normalizedImages[currentImageIndex]}
         alt={productName}
         fill
-        sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-        className="object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+        className="object-cover"
         priority={false}
       />
 
@@ -85,9 +85,6 @@ export function ProductCardCarousel({
           ))}
         </div>
       )}
-
-      {/* Soft gradient so badges and the quick-view button stay legible */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/25 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
     </div>
   )
 }

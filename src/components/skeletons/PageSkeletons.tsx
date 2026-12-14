@@ -19,22 +19,20 @@ const card = 'rounded-xl border border-gray-200 bg-white dark:border-slate-800 d
 
 // ─── Storefront ───────────────────────────────────────────────────────────────
 
-/** Hero-shaped placeholder: cover image + floating identity card. */
+/** Shop identity placeholder: logo, name and a couple of text lines. */
 export function ShopHeaderSkeleton({ standalone = true, label = 'Loading shop…' }: PartProps) {
   return (
-    <SkeletonRegion standalone={standalone} label={label} className="relative">
-      <S className="h-56 w-full rounded-none sm:h-72 md:h-80 lg:h-[22rem]" />
-      <div className="relative mx-auto -mt-20 max-w-7xl px-4 sm:-mt-24 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-5 rounded-3xl border border-gray-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:p-7">
-          <S className="h-24 w-24 rounded-2xl sm:h-28 sm:w-28" />
-          <div className="flex-1 space-y-3">
-            <S className="h-7 w-1/3 rounded-lg" />
-            <S className="h-4 w-2/3" />
-            <div className="flex gap-2">
-              <S className="h-6 w-24 rounded-full" />
-              <S className="h-6 w-24 rounded-full" />
-            </div>
-          </div>
+    <SkeletonRegion
+      standalone={standalone}
+      label={label}
+      className="border-b border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+    >
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-6 sm:gap-6 sm:px-6 sm:py-8 lg:px-8">
+        <S className="h-16 w-16 shrink-0 rounded-full sm:h-24 sm:w-24" />
+        <div className="flex-1 space-y-3">
+          <S className="h-8 w-1/3" />
+          <S className="h-4 w-2/3" />
+          <S className="h-4 w-1/4" />
         </div>
       </div>
     </SkeletonRegion>
@@ -44,16 +42,16 @@ export function ShopHeaderSkeleton({ standalone = true, label = 'Loading shop…
 /** Row of category pills. */
 export function CategoryBarSkeleton({ standalone = true, label = 'Loading categories…' }: PartProps) {
   return (
-    <SkeletonRegion standalone={standalone} label={label} className="flex items-center gap-2 overflow-hidden py-1">
+    <SkeletonRegion standalone={standalone} label={label} className="flex items-center gap-6 overflow-hidden pb-2.5 pt-1">
       {[...Array(6)].map((_, i) => (
-        <S key={i} className={cn('h-9 flex-shrink-0 rounded-full', i === 0 ? 'w-20' : 'w-28')} />
+        <S key={i} className={cn('h-5 flex-shrink-0', i === 0 ? 'w-8' : 'w-24')} />
       ))}
     </SkeletonRegion>
   )
 }
 
 export const PRODUCT_GRID_CLASSES =
-  'grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+  'grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4'
 
 /** Product cards: square image + name / price / rating lines. */
 export function ProductGridSkeleton({
@@ -64,15 +62,11 @@ export function ProductGridSkeleton({
   return (
     <SkeletonRegion standalone={standalone} label={label} className={PRODUCT_GRID_CLASSES}>
       {[...Array(count)].map((_, i) => (
-        <div
-          key={i}
-          className="overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-slate-800 dark:bg-slate-900"
-        >
-          <S className="aspect-square rounded-none" />
-          <div className="space-y-2 p-3 sm:p-4">
+        <div key={i}>
+          <S className="aspect-[4/5] rounded-none" />
+          <div className="space-y-2 pt-3">
             <S className="h-4 w-4/5" />
-            <S className="h-4 w-1/2" />
-            <S className="h-3 w-1/3" />
+            <S className="h-4 w-1/3" />
           </div>
         </div>
       ))}
@@ -83,15 +77,15 @@ export function ProductGridSkeleton({
 function CarouselSkeleton() {
   return (
     <div className="space-y-4 py-6">
-      <S className="h-14 w-72 rounded-xl" />
+      <S className="h-7 w-56" />
       <div className="flex gap-4 overflow-hidden">
         {[...Array(5)].map((_, i) => (
           <div
             key={i}
-            className="w-[200px] flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-white dark:border-slate-800 dark:bg-slate-900"
+            className="w-[200px] flex-shrink-0 sm:w-[240px]"
           >
-            <S className="h-44 rounded-none" />
-            <div className="space-y-2 p-3">
+            <S className="aspect-[4/5] rounded-none" />
+            <div className="space-y-2 pt-3">
               <S className="h-3 w-4/5" />
               <S className="h-3 w-3/5" />
               <S className="mt-1 h-4 w-2/5" />
@@ -118,12 +112,12 @@ export function StorefrontSkeleton({ label = 'Loading shop…' }: { label?: stri
   return (
     <SkeletonRegion
       label={label}
-      className="min-h-screen bg-gradient-to-b from-primary-50/40 via-gray-50 to-gray-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950"
+      className="min-h-screen bg-white dark:bg-slate-950"
     >
       <ShopHeaderSkeleton standalone={false} />
-      <div className="mt-6 border-y border-gray-200/70 bg-white/80 dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto max-w-7xl space-y-3 px-4 py-3 sm:px-6 lg:px-8">
-          <S className="h-11 w-full rounded-full" />
+      <div className="border-b border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl space-y-3 px-4 pt-3 sm:px-6 lg:px-8">
+          <S className="h-11 w-full rounded-none" />
           <CategoryBarSkeleton standalone={false} />
         </div>
       </div>

@@ -1,8 +1,17 @@
 import type { Metadata } from 'next'
+import localFont from 'next/font/local'
 import './globals.css'
 import { Providers } from './providers'
 import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
+
+// Self-hosted so builds don't depend on the network.
+const jost = localFont({
+  src: './fonts/Jost.woff2',
+  weight: '400 700',
+  display: 'swap',
+  variable: '--font-sans',
+})
 
 export const metadata: Metadata = {
   title: {
@@ -29,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>
+      <body className={`${jost.variable} font-sans`}>
         <Providers>
           <div className="flex flex-col min-h-screen">
             <Header />

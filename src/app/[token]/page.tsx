@@ -135,16 +135,14 @@ export default function StorefrontPage() {
   // ── Error state ────────────────────────────────────────────────────────────
   if (shopError) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-gradient-to-b from-primary-50/60 to-white px-4 dark:from-slate-950 dark:to-slate-950">
+      <div className="flex min-h-[70vh] items-center justify-center bg-white px-4 dark:bg-slate-950">
         <div className="max-w-md text-center">
-          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-red-50 ring-8 ring-red-50/50 dark:bg-red-500/10 dark:ring-red-500/5">
-            <Store className="h-9 w-9 text-red-500" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            Shop Not Found
+          <Store className="mx-auto mb-5 h-8 w-8 text-gray-400 dark:text-slate-500" strokeWidth={1.5} aria-hidden="true" />
+          <h1 className="text-3xl font-medium tracking-tight text-gray-900 dark:text-white">
+            We can&apos;t find that shop
           </h1>
           <p className="mt-2 text-gray-600 dark:text-slate-400">
-            The shop you&apos;re looking for doesn&apos;t exist or has been removed.
+            The link may be mistyped, or the shop is no longer on Quzaurban. Ask the seller to send you their link again.
           </p>
         </div>
       </div>
@@ -154,7 +152,7 @@ export default function StorefrontPage() {
   const activeCategoryName = categoriesData?.find((c) => c.id === selectedCategoryId)?.name
   const sectionTitle = searchQuery
     ? `Results for “${searchQuery}”`
-    : activeCategoryName || 'All Products'
+    : activeCategoryName || 'All products'
 
   // Compact page list: first, last, and neighbours of the current page
   const pageItems: (number | 'gap')[] = []
@@ -169,13 +167,13 @@ export default function StorefrontPage() {
   }
 
   const pageBtn =
-    'inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-40'
+    'inline-flex h-10 min-w-10 items-center justify-center px-3 text-sm transition-colors disabled:pointer-events-none disabled:opacity-40'
   const pageBtnIdle =
-    'bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-800'
+    'text-gray-700 hover:underline hover:underline-offset-4 dark:text-slate-300'
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-50/40 via-gray-50 to-gray-50 transition-colors duration-200 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950">
-      {/* ── Hero: cover + identity card ─────────────────────────────────────── */}
+    <div className="min-h-screen bg-white dark:bg-slate-950">
+      {/* ── Shop cover + identity ───────────────────────────────────────────── */}
       {shopLoading || !shopData ? (
         <ShopHeaderSkeleton />
       ) : (
@@ -187,8 +185,8 @@ export default function StorefrontPage() {
       )}
 
       {/* ── Sticky toolbar: search + categories (sits below the 64px site header) ── */}
-      <div className="sticky top-16 z-30 mt-6 border-y border-gray-200/70 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto max-w-7xl space-y-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="sticky top-16 z-30 border-b border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl space-y-3 px-4 pt-3 sm:px-6 lg:px-8">
           <SearchBar
             onSearch={handleSearch}
             isLoading={productsLoading && !!searchQuery}
@@ -205,11 +203,11 @@ export default function StorefrontPage() {
       </div>
 
       {/* ── Main content ────────────────────────────────────────────────────── */}
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
 
         {/* ── Collection carousels (hidden while a filter is active) ───────── */}
         {hasCollections && (
-          <div className="mb-12">
+          <div className="mb-16">
             <CollectionsSection
               collections={collectionsData!}
               shopId={shopData?.id || ''}
@@ -234,7 +232,7 @@ export default function StorefrontPage() {
         {/* ── Section heading + active filter chips ────────────────────────── */}
         <div id="shop-products" className="mb-6 flex scroll-mt-48 flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-2xl">
+            <h2 className="text-xl font-medium tracking-tight text-gray-900 dark:text-white sm:text-2xl">
               {sectionTitle}
             </h2>
             {!productsLoading && (
@@ -248,11 +246,11 @@ export default function StorefrontPage() {
           {isFiltering && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {searchQuery && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary-100 py-1 pl-3 pr-1 font-medium text-primary-700 dark:bg-primary-500/15 dark:text-primary-300">
+                <span className="inline-flex items-center gap-1 border border-gray-300 py-1 pl-3 pr-1 text-gray-900 dark:border-slate-700 dark:text-slate-100">
                   “{searchQuery}”
                   <button
                     onClick={() => handleSearch('')}
-                    className="rounded-full p-0.5 hover:bg-primary-200/70 dark:hover:bg-primary-500/20"
+                    className="p-0.5 text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white"
                     aria-label="Clear search"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -260,11 +258,11 @@ export default function StorefrontPage() {
                 </span>
               )}
               {activeCategoryName && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-100 py-1 pl-3 pr-1 font-medium text-accent-800 dark:bg-accent-500/15 dark:text-accent-300">
+                <span className="inline-flex items-center gap-1 border border-gray-300 py-1 pl-3 pr-1 text-gray-900 dark:border-slate-700 dark:text-slate-100">
                   {activeCategoryName}
                   <button
                     onClick={() => handleCategoryChange(undefined)}
-                    className="rounded-full p-0.5 hover:bg-accent-200/70 dark:hover:bg-accent-500/20"
+                    className="p-0.5 text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white"
                     aria-label="Clear category"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -285,7 +283,7 @@ export default function StorefrontPage() {
 
         {/* ── Pagination ───────────────────────────────────────────────────── */}
         {totalPages > 1 && (
-          <nav className="mt-12 flex items-center justify-center gap-2" aria-label="Pagination">
+          <nav className="mt-14 flex items-center justify-center gap-1 border-t border-gray-200 pt-8 dark:border-slate-800" aria-label="Pagination">
             <button
               onClick={() => goToPage(Math.max(1, currentPage - 1))}
               disabled={currentPage === 1}
@@ -305,7 +303,7 @@ export default function StorefrontPage() {
                   className={cn(
                     pageBtn,
                     item === currentPage
-                      ? 'bg-gray-900 text-white shadow-md dark:bg-white dark:text-slate-900'
+                      ? 'bg-gray-900 font-medium text-white dark:bg-white dark:text-slate-900'
                       : pageBtnIdle
                   )}
                 >

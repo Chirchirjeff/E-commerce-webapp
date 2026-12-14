@@ -8,33 +8,36 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+      },
       colors: {
-        // Quza brand purple — shared by every Quza app (seller, admin, mobile).
+        // Quza brand orange, taken from the logo — shared by every Quza app.
         primary: {
-          50: '#f7f5ff',
-          100: '#efeaff',
-          200: '#e0d7ff',
-          300: '#c9b8fe',
-          400: '#ab8ffb',
-          500: '#8f66f5',
-          600: '#7847e8',
-          700: '#6535cc',
-          800: '#542da6',
-          900: '#462884',
-          950: '#2a1657',
+          50: '#fff6ed',
+          100: '#ffead5',
+          200: '#fed2aa',
+          300: '#fdb574',
+          400: '#fda13f',
+          500: '#f47b16',
+          600: '#cf540a',
+          700: '#a8430b',
+          800: '#87360f',
+          900: '#6f2e10',
+          950: '#3c1506',
         },
-        // Orchid companion — gradient ends and highlight chips next to the purple.
+        // Warm neutral companion — sits next to the orange without competing.
         accent: {
-          50: '#fdf4ff',
-          100: '#fae8ff',
-          200: '#f5d0fe',
-          300: '#f0abfc',
-          400: '#e879f9',
-          500: '#d946ef',
-          600: '#c026d3',
-          700: '#a21caf',
-          800: '#86198f',
-          900: '#701a75',
+          50: '#faf8f5',
+          100: '#f3efe9',
+          200: '#e6dfd5',
+          300: '#d3c8b9',
+          400: '#a99b89',
+          500: '#7d6f5f',
+          600: '#5f5347',
+          700: '#494037',
+          800: '#332d27',
+          900: '#28282d',
         },
       },
       keyframes: {

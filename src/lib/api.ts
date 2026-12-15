@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { isMeasurementAllowed } from '@/lib/privacyPreferences'
+import type { LegalAcceptancePayload } from '@/lib/legal'
 import type { BuyerAddress, BuyerProfile } from '@/stores/authStore'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
@@ -47,6 +49,16 @@ apiClient.interceptors.response.use(
   }
 )
 
+/**
+ * Query string for the link-resolve calls. Campaign tags are forwarded only
+ * when the visitor has allowed Measurement; otherwise `measure=0` tells the
+ * API to count the click without the browser, IP or campaign details.
+ */
+function measurementQuery(utmQuery?: string): string {
+  if (!isMeasurementAllowed()) return '?measure=0'
+  return utmQuery ? `?${utmQuery}` : ''
+}
+
 // ========================================
 // SHOP ENDPOINTS
 // ========================================
@@ -58,7 +70,7 @@ export const shopAPI = {
    * ShopLinkVisit row — otherwise UTM data is lost on storefront entry.
    */
   resolveLinkByToken: (tokenOrSlug: string, utmQuery?: string) => {
-    const qs = utmQuery ? `?${utmQuery}` : ''
+    const qs = measurementQuery(utmQuery)
     return apiClient.get(`/shop-links/resolve/${tokenOrSlug}${qs}`)
   },
 
@@ -157,7 +169,7 @@ export const productLinksAPI = {
    * on the ProductLinkVisit row.
    */
   resolve: (token: string, utmQuery?: string) => {
-    const qs = utmQuery ? `?${utmQuery}` : ''
+    const qs = measurementQuery(utmQuery)
     return apiClient.get(`/product-links/resolve/${token}${qs}`)
   },
 }
@@ -288,7 +300,7 @@ export interface EmailChangeRequest {
 }
 
 export const authAPI = {
-  registerBuyer: (data: { name: string; email: string; password: string; phone?: string }) =>
+  registerBuyer: (data: { name: string; email: string; password: string; phone?: string; legal?: LegalAcceptancePayload }) =>
     apiClient.post('/auth/buyer/register', data),
   beginBuyerLogin: (data: { email: string; password: string }) =>
     apiClient.post('/auth/buyer/login', data),
@@ -380,6 +392,8 @@ export interface StkPushPayload {
     /** Optional: authenticated buyer's userId — links the order to their account. */
     buyerId?: string | null
   }
+  /** The buyer's acceptance of the terms, ticked at checkout. */
+  legal?: LegalAcceptancePayload
 }
 
 export interface StkPushResponse {
@@ -429,4 +443,31 @@ export const reviewsAPI = {
   /** GET /reviews/can-review/:productId — requires buyer JWT */
   canReview: (productId: string) =>
     apiClient.get(`/reviews/can-review/${productId}`),
+}
+
+// ========================================
+// LEGAL: TERMS ACCEPTANCE & MARKETING CONSENT
+// ========================================
+
+export interface LegalStatusResponse {
+  acceptances: Array<{ id: string; documentKey: string; version: string; context: string; channel: string | null; acceptedAt: string }>
+  /** Documents the signed-in user still has to accept at their current version. */
+  pending: Array<{ key: string; title: string; version: string }>
+}
+
+export type MarketingPurpose = 'MARKETING_EMAIL' | 'MARKETING_SMS' | 'MARKETING_WHATSAPP'
+
+export interface ConsentStateResponse {
+  consents: Array<{ purpose: MarketingPurpose; granted: boolean; decidedAt: string | null; policyVersion: string | null }>
+  marketingPolicyVersion: string
+}
+
+export const legalAPI = {
+  status: (audience: 'buyer' | 'seller') =>
+    apiClient.get<LegalStatusResponse>('/legal/acceptances/me', { params: { audience } }),
+  accept: (payload: LegalAcceptancePayload, audience: 'buyer' | 'seller') =>
+    apiClient.post<LegalStatusResponse>('/legal/acceptances', payload, { params: { audience } }),
+  consents: () => apiClient.get<ConsentStateResponse>('/legal/consents/me'),
+  setConsent: (purpose: MarketingPurpose, granted: boolean) =>
+    apiClient.post<ConsentStateResponse>('/legal/consents', { purpose, granted, channel: 'buyer-web' }),
 }

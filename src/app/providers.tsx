@@ -5,6 +5,7 @@ import { ReactNode, useEffect } from 'react'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { useAuthStore } from '@/stores/authStore'
 import { useCheckoutStore } from '@/stores/checkoutStore'
+import { LegalReacceptanceGate } from '@/components/legal/LegalReacceptanceGate'
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -84,6 +85,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <GlobalErrorListeners />
         <BuyerSessionExpiry />
+        <LegalReacceptanceGate />
         {children}
       </QueryClientProvider>
     </ThemeProvider>

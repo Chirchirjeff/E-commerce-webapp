@@ -8,6 +8,8 @@ import Button from '@/components/ui/Button'
 import { CheckoutProgress } from '@/components/checkout/CheckoutProgress'
 import { PasswordInput } from '@/components/account/PasswordInput'
 import { authAPI } from '@/lib/api'
+import { LegalAcceptanceCheckbox } from '@/components/legal/LegalAcceptanceCheckbox'
+import { buildLegalAcceptance } from '@/lib/legal'
 import { BuyerProfile, useAuthStore } from '@/stores/authStore'
 import { AuthCardSkeleton } from '@/components/skeletons/PageSkeletons'
 
@@ -54,6 +56,8 @@ function CheckoutAccountPageContent() {
 
   const resetHref = `/reset-password?email=${encodeURIComponent(email.trim())}&next=${encodeURIComponent(nextPath)}`
 
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [termsError, setTermsError] = useState<string | null>(null)
   const message = (err: any) => err?.response?.data?.message || 'Something went wrong. Please try again.'
   const getProfile = async (accessToken: string) => {
     const profile = (await authAPI.getMe(accessToken)).data.user as BuyerProfile
@@ -65,7 +69,8 @@ function CheckoutAccountPageContent() {
     event.preventDefault(); setError(''); setLoading(true)
     try {
       if (mode === 'register') {
-        await authAPI.registerBuyer({ name, email, password, phone })
+        if (!acceptedTerms) { setTermsError('Please tick the box to accept the terms.'); setLoading(false); return }
+        await authAPI.registerBuyer({ name, email, password, phone, legal: buildLegalAcceptance('REGISTRATION') })
         setPurpose('VERIFY_EMAIL')
       } else {
         const response = await authAPI.beginBuyerLogin({ email, password })
@@ -179,6 +184,9 @@ function CheckoutAccountPageContent() {
               className="py-3" required
             />
             </div>
+            {mode === 'register' && (
+              <LegalAcceptanceCheckbox id="account-terms" checked={acceptedTerms} onChange={(value) => { setAcceptedTerms(value); setTermsError(null) }} error={termsError} />
+            )}
             <Button type="submit" className="w-full" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</Button>
             <div className="relative my-1">
               <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-gray-200" /></div>
@@ -198,6 +206,11 @@ function CheckoutAccountPageContent() {
               </svg>
               Continue with Google
             </button>
+            <p className="text-center text-xs text-gray-500">
+              If you are new, you will be asked to accept our{' '}
+              <Link href="/legal/general-terms" target="_blank" className="underline underline-offset-2">Terms</Link> after signing in with Google. See our{' '}
+              <Link href="/legal/privacy-policy" target="_blank" className="underline underline-offset-2">Privacy Policy</Link>.
+            </p>
             <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }} className="w-full text-sm text-primary-600">{mode === 'login' ? 'New to Quzaurban? Create an account' : 'Already have an account? Sign in'}</button>
             {mode === 'login' && <Link href={resetHref} className="block w-full text-center text-sm text-primary-600">Forgot password?</Link>}
           </form>

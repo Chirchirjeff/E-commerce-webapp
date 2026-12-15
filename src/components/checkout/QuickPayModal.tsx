@@ -26,6 +26,8 @@ import { Product } from '@/types'
 import { CheckoutSource, useCheckoutStore } from '@/stores/checkoutStore'
 import { useAuthStore } from '@/stores/authStore'
 import { mpesaAPI } from '@/lib/api'
+import { LegalAcceptanceCheckbox } from '@/components/legal/LegalAcceptanceCheckbox'
+import { buildLegalAcceptance } from '@/lib/legal'
 import { effectivePrice, formatPrice, validateKenyanPhone } from '@/lib/utils'
 import { StarRating, formatReviewCount } from '@/components/ui/StarRating'
 
@@ -179,6 +181,8 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
   const [buyNowQty, setBuyNowQty]   = useState(1)
   const [errors, setErrors]         = useState<FieldErrors>({})
   const [loading, setLoading]       = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [termsError, setTermsError] = useState<string | null>(null)
   const [error, setError]           = useState('')
 
   const sheetRef    = useRef<HTMLDivElement>(null)
@@ -299,6 +303,11 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
       return
     }
 
+    if (!acceptedTerms) {
+      setTermsError('Please tick the box to accept the terms.')
+      return
+    }
+
     setError('')
     setLoading(true)
 
@@ -342,6 +351,7 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
           total,
           buyerId: user?.id ?? null,
         },
+        legal: buildLegalAcceptance('CHECKOUT'),
       })
 
       if (order.shopToken) setShopToken(order.shopToken)
@@ -636,6 +646,8 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
                 <span className="text-lg font-bold text-green-900 dark:text-green-200">{formatPrice(total)}</span>
               </div>
             </div>
+
+            <LegalAcceptanceCheckbox id={`${fieldId}-terms`} checked={acceptedTerms} onChange={(value) => { setAcceptedTerms(value); setTermsError(null) }} error={termsError} />
 
             <div>
               <button

@@ -69,3 +69,76 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-500;
 }
 
+
+/* ── Legal documents (/legal/*) ───────────────────────────────────────────── */
+.legal-prose {
+  @apply text-[15px] leading-7 text-gray-800;
+}
+html.dark .legal-prose {
+  @apply text-slate-200;
+}
+.legal-prose h2 {
+  @apply mt-10 mb-3 scroll-mt-24 text-xl font-semibold text-gray-900;
+}
+.legal-prose h3 {
+  @apply mt-6 mb-2 scroll-mt-24 text-base font-semibold text-gray-900;
+}
+.legal-prose h4 {
+  @apply mt-4 mb-2 text-sm font-semibold text-gray-900;
+}
+html.dark .legal-prose h2,
+html.dark .legal-prose h3,
+html.dark .legal-prose h4 {
+  @apply text-white;
+}
+.legal-prose p {
+  @apply my-3;
+}
+.legal-prose ul {
+  @apply my-3 list-disc space-y-1.5 pl-6;
+}
+.legal-prose ol {
+  @apply my-3 list-decimal space-y-1.5 pl-6;
+}
+.legal-prose li > ul,
+.legal-prose li > ol {
+  @apply my-1.5;
+}
+.legal-prose a {
+  @apply underline underline-offset-2;
+  overflow-wrap: anywhere;
+}
+.legal-prose blockquote {
+  @apply my-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-1 text-sm text-amber-900;
+}
+.legal-prose hr {
+  @apply my-8 border-gray-200;
+}
+.legal-prose code {
+  @apply rounded bg-gray-100 px-1 py-0.5 text-[13px];
+  overflow-wrap: anywhere;
+}
+html.dark .legal-prose code {
+  @apply bg-slate-800;
+}
+.legal-prose .legal-table {
+  @apply my-4 overflow-x-auto rounded-lg border border-gray-200;
+}
+html.dark .legal-prose .legal-table {
+  @apply border-slate-700;
+}
+.legal-prose table {
+  @apply w-full border-collapse text-left text-sm;
+}
+.legal-prose th {
+  @apply bg-gray-50 px-3 py-2 align-top font-semibold text-gray-900;
+}
+.legal-prose td {
+  @apply border-t border-gray-200 px-3 py-2 align-top;
+}
+html.dark .legal-prose th {
+  @apply bg-slate-800 text-white;
+}
+html.dark .legal-prose td {
+  @apply border-slate-700;
+}

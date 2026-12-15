@@ -4,6 +4,7 @@ import './globals.css'
 import { Providers } from './providers'
 import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
+import { PrivacyPreferences } from '@/components/legal/PrivacyPreferences'
 
 // Self-hosted so builds don't depend on the network.
 const jost = localFont({
@@ -45,6 +46,7 @@ export default function RootLayout({
             <main className="flex-1">{children}</main>
             <Footer />
           </div>
+          <PrivacyPreferences />
         </Providers>
       </body>
     </html>

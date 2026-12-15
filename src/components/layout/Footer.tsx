@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { PrivacyPreferencesLink } from '@/components/legal/PrivacyPreferencesLink'
 
 export function Footer() {
   return (
@@ -41,15 +42,19 @@ export function Footer() {
           <div>
             <h3 className="mb-4 text-sm font-medium text-gray-900 dark:text-white">Support</h3>
             <ul className="text-sm text-gray-600 dark:text-slate-400 space-y-2">
-              <li><a href="#" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Contact Us</a></li>
+              <li><Link href="/legal/legal-notices-and-contact" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Contact Us</Link></li>
               <li><a href="#" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">FAQs</a></li>
             </ul>
           </div>
           <div>
             <h3 className="mb-4 text-sm font-medium text-gray-900 dark:text-white">Legal</h3>
             <ul className="text-sm text-gray-600 dark:text-slate-400 space-y-2">
-              <li><a href="#" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Privacy Policy</a></li>
-              <li><a href="#" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Terms of Service</a></li>
+              <li><Link href="/legal/general-terms" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Terms of Use</Link></li>
+              <li><Link href="/legal/privacy-policy" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Privacy Policy</Link></li>
+              <li><Link href="/legal/cookie-policy" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Cookie Policy</Link></li>
+              <li><Link href="/legal/refunds-returns-cancellations" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">Refunds and Returns</Link></li>
+              <li><Link href="/legal" className="!text-gray-600 hover:!text-black hover:underline hover:underline-offset-4 dark:!text-slate-400 dark:hover:!text-white">All policies</Link></li>
+              <li><PrivacyPreferencesLink className="text-left text-gray-600 hover:text-black hover:underline hover:underline-offset-4 dark:text-slate-400 dark:hover:text-white" /></li>
             </ul>
           </div>
         </div>

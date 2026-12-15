@@ -8,6 +8,8 @@ import { Product } from '@/types'
 import { useCheckoutStore } from '@/stores/checkoutStore'
 import { useAuthStore } from '@/stores/authStore'
 import { mpesaAPI } from '@/lib/api'
+import { LegalAcceptanceCheckbox } from '@/components/legal/LegalAcceptanceCheckbox'
+import { buildLegalAcceptance } from '@/lib/legal'
 import { formatPrice } from '@/lib/utils'
 import { CheckoutProgress } from '@/components/checkout/CheckoutProgress'
 import Button from '@/components/ui/Button'
@@ -60,6 +62,8 @@ export default function PaymentPage() {
   const [phone, setPhone]       = useState('')
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [termsError, setTermsError] = useState<string | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
 
   useEffect(() => { setHydrated(true) }, [])
@@ -98,6 +102,7 @@ export default function PaymentPage() {
     const err = validateKenyanPhone(phone)
     if (err) { setPhoneError(err); return }
     setPhoneError(null)
+    if (!acceptedTerms) { setTermsError('Please tick the box to accept the terms.'); return }
     setApiError(null)
     setIsSubmitting(true)
 
@@ -124,6 +129,7 @@ export default function PaymentPage() {
           // Link order to buyer account when authenticated
           buyerId: buyerId ?? null,
         },
+        legal: buildLegalAcceptance('CHECKOUT'),
       })
 
       if (cartShopToken) setShopToken(cartShopToken)
@@ -205,6 +211,8 @@ export default function PaymentPage() {
                 {apiError}
               </div>
             )}
+
+            <LegalAcceptanceCheckbox id="payment-terms" checked={acceptedTerms} onChange={(value) => { setAcceptedTerms(value); setTermsError(null) }} error={termsError} />
 
             <div className="flex gap-3 pt-2">
               <Link href="/checkout/review" className="flex-1">

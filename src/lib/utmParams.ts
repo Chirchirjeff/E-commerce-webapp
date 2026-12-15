@@ -12,6 +12,8 @@
  * lifetime and is never written to localStorage.
  */
 
+import { isMeasurementAllowed } from '@/lib/privacyPreferences'
+
 export interface UtmParams {
   utm_source: string
   utm_medium?: string
@@ -121,6 +123,8 @@ export function captureUtmParams(
   options?: { shopId?: string; referer?: string; fallbackSource?: boolean },
 ) {
   if (typeof window === 'undefined') return // SSR guard
+  // Measurement is optional and off until the visitor allows it.
+  if (!isMeasurementAllowed()) return
 
   let params = extractUtmParams(new URLSearchParams(searchParamsString))
 

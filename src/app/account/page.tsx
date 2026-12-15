@@ -11,6 +11,7 @@ import { BuyerProfile, useAuthStore } from '@/stores/authStore'
 import { useSwitchAccount } from '@/hooks/useSwitchAccount'
 import { AccountSkeleton } from '@/components/skeletons/PageSkeletons'
 import { AddressBook } from '@/components/account/AddressBook'
+import { PrivacySection } from '@/components/account/PrivacySection'
 import { ChangeEmailDialog } from '@/components/account/ChangeEmailDialog'
 import { ChangePasswordDialog } from '@/components/account/ChangePasswordDialog'
 import { InfoRow, ProfileField, ProfileSection } from '@/components/account/ProfileSection'
@@ -20,6 +21,7 @@ const SECTIONS = [
   { id: 'profile', label: 'Profile' },
   { id: 'security', label: 'Login & security' },
   { id: 'addresses', label: 'Addresses' },
+  { id: 'privacy', label: 'Privacy' },
 ]
 
 export default function AccountPage() {
@@ -153,6 +155,8 @@ export default function AccountPage() {
       </section>
 
       <AddressBook user={user} setUser={setUser} />
+
+      <PrivacySection />
 
       <div className="flex flex-wrap gap-4 text-sm">
         <Link href="/track" className="text-primary-600 hover:text-primary-700">Track an order</Link>

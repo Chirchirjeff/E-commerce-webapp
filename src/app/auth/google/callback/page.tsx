@@ -28,7 +28,12 @@ function GoogleCallbackContent() {
     const token = searchParams.get('token')
     const error = searchParams.get('error')
     // Where to send the buyer after sign-in; default to checkout delivery.
-    const next = searchParams.get('next') ?? '/checkout/delivery'
+    // Only same-site paths are honoured, so a crafted link cannot bounce a
+    // freshly signed-in buyer to another website.
+    const requestedNext = searchParams.get('next')
+    const next = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') && !requestedNext.startsWith('/\\')
+      ? requestedNext
+      : '/checkout/delivery'
 
     if (error || !token) {
       router.replace(

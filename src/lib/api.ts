@@ -387,9 +387,15 @@ export interface StkPushPayload {
     deliveryState: string
     deliveryZip: string
     shopId: string
+    /**
+     * Chosen pickup station. The server takes the delivery fee from its own
+     * list for this id; the fee shown here is for display only.
+     */
+    pickupStationId?: string | null
+    /** `price` is what the buyer was shown; the server charges its own price. */
     items: Array<{ productId: string; quantity: number; price: number }>
     total: number
-    /** Optional: authenticated buyer's userId — links the order to their account. */
+    /** Ignored by the server: the order is linked to the signed-in session. */
     buyerId?: string | null
   }
   /** The buyer's acceptance of the terms, ticked at checkout. */

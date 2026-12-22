@@ -112,7 +112,7 @@ export default function ProcessingPage() {
         status: 'TIMEOUT',
         orderId: null,
         orderNumber: reservedOrderNumber,
-        resultDescription: 'The M-Pesa prompt expired. Please try again.',
+        resultDescription: 'We have not received a confirmation from M-Pesa yet. If you entered your PIN, do not pay again: check Track Order with your order number in a few minutes. If you did not enter your PIN, you can try again.',
         mpesaReceiptNumber: null,
         trackingToken: null,
       })

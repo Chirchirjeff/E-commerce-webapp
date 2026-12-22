@@ -45,6 +45,10 @@ export interface PickupLocation {
   fee: number
 }
 
+// Display copy of the server's list (E-commerce-backend
+// src/delivery/pickup-stations.ts, served at GET /delivery/pickup-stations).
+// The server is authoritative: it charges its own fee for the station id and
+// refuses the payment with the correct total if these values have drifted.
 export const PICKUP_LOCATIONS: PickupLocation[] = [
   {
     id: 'nairobi-cbd',
@@ -343,6 +347,7 @@ export function QuickPayModal({ isOpen, onClose, order, source }: QuickPayModalP
           deliveryState,
           deliveryZip,
           shopId: order.shopId,
+          pickupStationId: selectedLocation!.id,
           items: items.map((item) => ({
             productId: item.product.id,
             quantity:  item.quantity,

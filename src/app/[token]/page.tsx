@@ -278,6 +278,7 @@ export default function StorefrontPage() {
           products={paginatedProducts}
           shopId={shopData?.id || ''}
           shopToken={token}
+          shopSlug={shopData?.slug}
           isLoading={productsLoading || shopLoading}
         />
 

@@ -13,7 +13,7 @@ import { captureUtmParams } from '@/lib/utmParams'
  * When a user visits /link/:token, this component:
  * 1. Calls the backend API to resolve the link
  * 2. Records a visit for analytics
- * 3. Redirects to the actual product page
+ * 3. Redirects to the product's own page inside its shop
  */
 export default function ProductLinkPage() {
   const params = useParams()
@@ -50,12 +50,17 @@ export default function ProductLinkPage() {
 
           // Redirect to the product detail page, preserving any utm_* params
           // so downstream pages keep the attribution context.
-          // Format: /{shopToken}/products/{productId}
+          // Format: /{shopSlug}/products/{productId}. The slug (not the shop
+          // id) is what the storefront resolves, so "Visit shop" works from
+          // the product page.
           const utmSuffix = searchParams.toString()
             ? `?${searchParams.toString()}`
             : ''
-          const productUrl = `/${product.shopId}/products/${product.id}${utmSuffix}`
-          router.push(productUrl)
+          const shopSegment = product.shop?.slug || product.shopId
+          const productUrl = `/${shopSegment}/products/${product.id}${utmSuffix}`
+          // replace, not push: Back should leave the site, not bounce the
+          // visitor through this redirect again.
+          router.replace(productUrl)
         } else {
           throw new Error('Failed to resolve product link')
         }

@@ -28,6 +28,8 @@ interface ProductModalProps {
   /** Show Add to Cart / Buy Now. */
   showPurchaseActions?: boolean
   shopToken?: string
+  /** The shop's public slug, used for the product's shareable link. */
+  shopSlug?: string
 }
 
 // ── Which tab is active in the right-hand panel ────────────────────────────────
@@ -41,6 +43,7 @@ export function ProductModal({
   showControls = true,
   showPurchaseActions = true,
   shopToken,
+  shopSlug,
 }: ProductModalProps) {
   const [quantity, setQuantity] = React.useState(1)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
@@ -377,14 +380,14 @@ export function ProductModal({
                             Buy Now
                           </Button>
                         </div>
-                        <ProductShareButton productId={product.id} productName={product.name} />
+                        <ProductShareButton productId={product.id} productName={product.name} shopToken={shop?.slug || shopSlug || shopToken} />
                       </div>
                     )}
 
                     {p.stockQuantity === 0 && (
                       <div className="space-y-3">
                         <Button disabled className="w-full py-3 opacity-50">Out of Stock</Button>
-                        <ProductShareButton productId={product.id} productName={product.name} />
+                        <ProductShareButton productId={product.id} productName={product.name} shopToken={shop?.slug || shopSlug || shopToken} />
                       </div>
                     )}
 

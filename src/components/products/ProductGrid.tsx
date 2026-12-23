@@ -8,6 +8,7 @@ import { Product } from '@/types'
 import { formatPrice } from '@/lib/utils'
 import { StarRating, formatReviewCount } from '@/components/ui/StarRating'
 import { ProductCardCarousel } from './ProductCardCarousel'
+import { ProductShareButton } from './ProductShareButton'
 import { cn } from '@/lib/utils'
 import {
   PRODUCT_GRID_CLASSES,
@@ -41,6 +42,8 @@ interface ProductGridProps {
   products: Product[]
   shopId: string
   shopToken?: string
+  /** The shop's public slug. Shared product links use it so they never depend on a seller's tracked shop link. */
+  shopSlug?: string
   isLoading?: boolean
 }
 
@@ -49,7 +52,7 @@ function discountPercent(product: Product): number | null {
   return Math.round((1 - product.salePrice / product.price) * 100)
 }
 
-function ProductGridComponent({ products, shopToken, isLoading }: ProductGridProps) {
+function ProductGridComponent({ products, shopToken, shopSlug, isLoading }: ProductGridProps) {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   if (isLoading) return <ProductGridSkeleton />
 
@@ -103,6 +106,15 @@ function ProductGridComponent({ products, shopToken, isLoading }: ProductGridPro
                     <span className={cn(tag, 'bg-gray-900 text-white')}>Sold out</span>
                   )}
                 </div>
+
+                {/* Top-right: share this product */}
+                <ProductShareButton
+                  variant="icon"
+                  productId={product.id}
+                  productName={product.name}
+                  shopToken={shopSlug || shopToken}
+                  className="absolute right-2 top-2"
+                />
 
                 {/* Quick view — appears on hover (always visible on touch screens) */}
                 <button
@@ -170,6 +182,7 @@ function ProductGridComponent({ products, shopToken, isLoading }: ProductGridPro
           isOpen={!!selectedProduct}
           onClose={() => setSelectedProduct(null)}
           shopToken={shopToken}
+          shopSlug={shopSlug}
         />
       )}
     </>

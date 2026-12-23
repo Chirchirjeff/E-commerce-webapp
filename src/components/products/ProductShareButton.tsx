@@ -1,218 +1,260 @@
 'use client'
 
-import { useState } from 'react'
-import { Share2, Copy, Check, AlertCircle } from 'lucide-react'
-import { productLinksAPI } from '@/lib/api'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, Copy, Mail, MessageCircle, Share2, X } from 'lucide-react'
 import { buildShareUrl } from '@/lib/utmParams'
+import { cn } from '@/lib/utils'
+
+/** Campaign tag on links shared from the storefront (by buyers or anyone browsing). */
+const SHARE_CAMPAIGN = 'product_share'
 
 interface ProductShareButtonProps {
   productId: string
   productName: string
-  compact?: boolean // Show as icon button instead of full button
+  /**
+   * The shop's public slug (or the token the storefront was opened with).
+   * The shared link is the product's own page inside that shop:
+   * /{shop}/products/{productId}
+   */
+  shopToken?: string
+  /** `button` is a full-width labelled button; `icon` is a round icon for product cards. */
+  variant?: 'button' | 'icon'
+  className?: string
 }
 
 /**
- * Product Share Button Component
- * 
- * Allows sellers to generate and share product links.
- * Features:
- * - Generate shareable link token
- * - Copy link to clipboard
- * - Show link status
+ * Share a single product.
+ *
+ * Anyone browsing can use it: the link is the product's public page, so no
+ * account is needed. Each channel gets its own utm_source so the seller's
+ * analytics can tell where the visit came from.
  */
 export function ProductShareButton({
   productId,
   productName,
-  compact = false,
+  shopToken,
+  variant = 'button',
+  className,
 }: ProductShareButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [baseLink, setBaseLink] = useState<string | null>(null) // untagged /link/<token> URL
+  const [canNativeShare, setCanNativeShare] = useState(false)
+  const [baseLink, setBaseLink] = useState('')
 
-  const baseUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.protocol}//${window.location.host}`
-      : ''
+  // Built on the client only: the link depends on the site's own address.
+  useEffect(() => {
+    if (!isOpen) return
+    const path = shopToken
+      ? `/${shopToken}/products/${productId}`
+      : window.location.pathname
+    setBaseLink(`${window.location.origin}${path}`)
+    setCanNativeShare(typeof navigator.share === 'function')
+  }, [isOpen, shopToken, productId])
 
-  const handleGenerateLink = async () => {
-    setIsLoading(true)
-    setError(null)
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen])
 
+  const close = () => {
+    setIsOpen(false)
+    setIsCopied(false)
+  }
+
+  const linkFor = (source: string) => buildShareUrl(baseLink, source, SHARE_CAMPAIGN)
+  const message = `Check out ${productName} on Quzaurban`
+
+  const handleCopy = async () => {
+    const url = linkFor('direct_share')
     try {
-      // Create a new product link
-      const response = await productLinksAPI.create(productId, {
-        title: `Shared: ${productName}`,
-        source: 'direct_share',
-      })
+      await navigator.clipboard.writeText(url)
+    } catch {
+      // Clipboard API is unavailable on plain-http pages and some in-app
+      // browsers: fall back to a hidden field and the legacy copy command.
+      const field = document.createElement('textarea')
+      field.value = url
+      field.setAttribute('readonly', '')
+      field.style.position = 'fixed'
+      field.style.opacity = '0'
+      document.body.appendChild(field)
+      field.select()
+      document.execCommand('copy')
+      document.body.removeChild(field)
+    }
+    setIsCopied(true)
+    setTimeout(() => setIsCopied(false), 2000)
+  }
 
-      if (response.data && response.data.token) {
-        setBaseLink(`${baseUrl}/link/${response.data.token}`)
-      } else {
-        throw new Error('Failed to generate link')
-      }
-    } catch (err) {
-      console.error('Error generating product link:', err)
-      setError(
-        err instanceof Error ? err.message : 'Failed to generate share link'
-      )
-    } finally {
-      setIsLoading(false)
+  const handleNativeShare = async () => {
+    try {
+      await navigator.share({ title: productName, text: message, url: linkFor('share_sheet') })
+      close()
+    } catch {
+      // The visitor dismissed the share sheet: leave the dialog open.
     }
   }
 
-  const handleCopyLink = async () => {
-    if (!baseLink) return
+  const channels = baseLink
+    ? [
+        {
+          name: 'WhatsApp',
+          glyph: <MessageCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />,
+          href: `https://wa.me/?text=${encodeURIComponent(`${message}: ${linkFor('whatsapp')}`)}`,
+        },
+        {
+          name: 'Facebook',
+          glyph: <span className="text-xl font-bold leading-none" aria-hidden="true">f</span>,
+          href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(linkFor('facebook'))}`,
+        },
+        {
+          name: 'X',
+          glyph: <span className="text-lg leading-none" aria-hidden="true">𝕏</span>,
+          href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}&url=${encodeURIComponent(linkFor('twitter'))}`,
+        },
+        {
+          name: 'Email',
+          glyph: <Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />,
+          href: `mailto:?subject=${encodeURIComponent(message)}&body=${encodeURIComponent(linkFor('email'))}`,
+        },
+      ]
+    : []
 
-    try {
-      // Copied links are tagged as direct shares.
-      await navigator.clipboard.writeText(buildShareUrl(baseLink, 'direct_share'))
-      setIsCopied(true)
-      setTimeout(() => setIsCopied(false), 2000)
-    } catch (err) {
-      console.error('Error copying to clipboard:', err)
-      setError('Failed to copy link')
-    }
-  }
-
-  if (compact) {
-    return (
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-        title="Share product"
-      >
-        <Share2 className="w-5 h-5" />
-      </button>
-    )
+  const open = (e: React.MouseEvent) => {
+    // On product cards the button sits on top of a clickable image.
+    e.preventDefault()
+    e.stopPropagation()
+    setIsOpen(true)
   }
 
   return (
-    <div>
-      {/* Share Button */}
-      <button
-        onClick={() => {
-          setIsOpen(!isOpen)
-          if (!baseLink && !isOpen) {
-            handleGenerateLink()
-          }
-        }}
-        disabled={isLoading}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
-      >
-        <Share2 className="w-4 h-4" />
-        {isLoading ? 'Generating...' : 'Share Product'}
-      </button>
-
-      {/* Share Modal */}
-      {isOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Share {productName}
-            </h3>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex gap-2">
-                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-                <p className="text-sm text-red-800">{error}</p>
-              </div>
-            )}
-
-            {baseLink ? (
-              <div className="space-y-3">
-                {/* Link Display — tagged as a direct share (copy/QR use) */}
-                <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
-                  <p className="text-xs text-gray-600 mb-2">Shareable Link:</p>
-                  <div className="flex items-center gap-2">
-                    <code className="text-xs text-gray-700 break-all flex-1">
-                      {buildShareUrl(baseLink, 'direct_share')}
-                    </code>
-                    <button
-                      onClick={handleCopyLink}
-                      className="p-2 hover:bg-gray-200 rounded transition-colors flex-shrink-0"
-                      title="Copy link"
-                    >
-                      {isCopied ? (
-                        <Check className="w-4 h-4 text-green-600" />
-                      ) : (
-                        <Copy className="w-4 h-4 text-gray-600" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Share Options — each channel gets its own utm_source so
-                    analytics can tell which platform brought the buyer. */}
-                <div className="space-y-2">
-                  <p className="text-xs text-gray-600 font-medium">Share on:</p>
-                  <div className="flex gap-2 flex-wrap">
-                    {[
-                      {
-                        name: 'WhatsApp',
-                        icon: '💬',
-                        url: `https://wa.me/?text=${encodeURIComponent(buildShareUrl(baseLink, 'whatsapp'))}`,
-                      },
-                      {
-                        name: 'Facebook',
-                        icon: '👍',
-                        url: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(buildShareUrl(baseLink, 'facebook'))}`,
-                      },
-                      {
-                        name: 'Twitter',
-                        icon: '𝕏',
-                        url: `https://twitter.com/intent/tweet?url=${encodeURIComponent(buildShareUrl(baseLink, 'twitter'))}`,
-                      },
-                      {
-                        name: 'Email',
-                        icon: '📧',
-                        url: `mailto:?subject=Check out: ${productName}&body=${encodeURIComponent(buildShareUrl(baseLink, 'email'))}`,
-                      },
-                    ].map((platform) => (
-                      <a
-                        key={platform.name}
-                        href={platform.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium text-gray-700 transition-colors"
-                        title={`Share on ${platform.name}`}
-                      >
-                        <span>{platform.icon}</span>
-                        {platform.name}
-                      </a>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Copy Success Message */}
-                {isCopied && (
-                  <div className="p-2 bg-green-50 border border-green-200 rounded-lg text-xs text-green-800 text-center">
-                    ✓ Link copied to clipboard!
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-gray-600">
-                  Click below to generate a shareable link for this product.
-                </p>
-              </div>
-            )}
-
-            {/* Close Button */}
-            <button
-              onClick={() => {
-                setIsOpen(false)
-                setIsCopied(false)
-              }}
-              className="w-full mt-4 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700 font-medium transition-colors"
-            >
-              Close
-            </button>
-          </div>
-        </div>
+    <>
+      {variant === 'icon' ? (
+        <button
+          type="button"
+          onClick={open}
+          aria-label={`Share ${productName}`}
+          title="Share this product"
+          className={cn(
+            'inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-gray-900 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-950/90 dark:text-white dark:hover:bg-slate-950',
+            className
+          )}
+        >
+          <Share2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={open}
+          className={cn(
+            'flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-gray-700 transition-colors hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800',
+            className
+          )}
+        >
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+          Share this product
+        </button>
       )}
-    </div>
+
+      {isOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+            // The dialog is portalled, but React still bubbles its clicks to the
+            // product card or modal that rendered it: stop them here.
+            onClick={(e) => {
+              e.stopPropagation()
+              close()
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Share ${productName}`}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl sm:pb-5"
+            >
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                    Share this product
+                  </h3>
+                  <p className="mt-0.5 line-clamp-1 text-sm text-gray-500 dark:text-slate-400">
+                    {productName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close"
+                  className="-mr-1 -mt-1 rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Channels */}
+              <div className="grid grid-cols-4 gap-2">
+                {channels.map(({ name, glyph, href }) => (
+                  <a
+                    key={name}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-3 text-xs font-medium !text-gray-700 transition-colors hover:bg-gray-100 dark:!text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <span
+                      className={cn(
+                        'flex h-11 w-11 items-center justify-center rounded-full',
+                        name === 'WhatsApp'
+                          ? 'bg-green-600 text-white'
+                          : 'bg-gray-100 text-gray-900 dark:bg-slate-800 dark:text-white'
+                      )}
+                    >
+                      {glyph}
+                    </span>
+                    {name}
+                  </a>
+                ))}
+              </div>
+
+              {/* Copy link */}
+              <div className="mt-4 flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-2 pl-3 dark:border-slate-700 dark:bg-slate-800">
+                <span className="min-w-0 flex-1 truncate text-sm text-gray-600 dark:text-slate-300">
+                  {baseLink.replace(/^https?:\/\//, '')}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  disabled={!baseLink}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-700 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                >
+                  {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {isCopied ? 'Copied' : 'Copy link'}
+                </button>
+              </div>
+              <span role="status" className="sr-only">
+                {isCopied ? 'Link copied' : ''}
+              </span>
+
+              {canNativeShare && (
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  className="mt-3 w-full rounded-lg py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  More options…
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
   )
 }

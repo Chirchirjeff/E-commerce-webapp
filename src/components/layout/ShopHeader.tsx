@@ -27,9 +27,16 @@ export function ShopHeader({ shop, productCount = 0, categoryCount = 0 }: ShopHe
   return (
     <section className="border-b border-gray-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       {/* ── Cover (only when the seller uploaded one) ─────────────────────── */}
+      {/* One shape (3:1) on every screen: edge to edge up to the page width,
+          centred beyond it, so the banner never grows taller than ~430px. */}
       {shop.coverPhoto && (
-        <div className="relative h-44 w-full overflow-hidden bg-gray-100 dark:bg-slate-900 sm:h-64 lg:h-80">
-          <ShopCover src={shop.coverPhoto} alt={`${shop.name} cover photo`} priority />
+        <div className="relative mx-auto aspect-[3/1] w-full max-w-7xl overflow-hidden bg-gray-100 dark:bg-slate-900">
+          <ShopCover
+            src={shop.coverPhoto}
+            alt={`${shop.name} cover photo`}
+            sizes="(min-width: 1280px) 1280px, 100vw"
+            priority
+          />
         </div>
       )}
 

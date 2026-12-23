@@ -1,70 +1,43 @@
 import Image from 'next/image'
-import { cloudinaryUrl, isCloudinaryUrl } from '@/lib/cloudinary'
-import { cn } from '@/lib/utils'
+import { cloudinaryUrl } from '@/lib/cloudinary'
 
-/** Sharp, size-capped variant for the foreground (Cloudinary only). */
-const FOREGROUND_TRANSFORMATION = 'w_1600,c_limit,q_auto,f_auto'
-/** Tiny variant for the blurred backdrop — it's blurred anyway (Cloudinary only). */
-const BACKDROP_TRANSFORMATION = 'w_64,q_auto,f_auto'
+/**
+ * Width ÷ height of a shop cover. Sellers crop their cover to this shape when
+ * they upload it (seller dashboard), and the banner uses the same shape on
+ * every screen, so buyers see exactly what the seller framed.
+ */
+export const SHOP_COVER_ASPECT = 3
+
+/**
+ * Cloudinary only: a 3:1 copy, capped at the size covers are saved at (never enlarged). Covers
+ * uploaded through the cropper already have this shape, so this only resizes
+ * them. Older covers of another shape are cropped around their most
+ * prominent part (g_auto) instead of blindly around the centre.
+ */
+const COVER_TRANSFORMATION = 'c_lfill,g_auto,ar_3:1,w_1800,q_auto,f_auto'
 
 interface ShopCoverProps {
   src: string
   alt: string
   /** Load eagerly (above-the-fold banners). */
   priority?: boolean
-  /** `sizes` for the foreground image. */
+  /** `sizes` for the image. */
   sizes?: string
-  /**
-   * Where the sharp image sits inside the banner. Defaults to the whole
-   * banner; pass a smaller inset (e.g. `inset-x-0 top-0 bottom-20`) to keep
-   * the full cover clear of something that overlaps the banner's bottom.
-   */
-  foregroundClassName?: string
 }
 
 /**
- * Shop cover photo for a banner of any shape, like Spotify / YouTube banners.
- *
- * Sellers upload covers in arbitrary aspect ratios (often square), so a plain
- * object-cover crop cuts off heads and products. Instead this renders two
- * layers: a blurred, slightly scaled object-cover copy of the image as a
- * backdrop, and the image itself with object-contain so the whole cover is
- * always visible. Must be placed inside a `relative overflow-hidden` box that
- * has a height.
+ * Shop cover photo. Fills its box edge to edge; must be placed inside a
+ * `relative overflow-hidden` box with the 3:1 cover shape.
  */
-export function ShopCover({ src, alt, priority = false, sizes = '100vw', foregroundClassName = 'inset-0' }: ShopCoverProps) {
-  const cloudinary = isCloudinaryUrl(src)
-  const foregroundSrc = cloudinaryUrl(src, FOREGROUND_TRANSFORMATION)
-  const backdropSrc = cloudinaryUrl(src, BACKDROP_TRANSFORMATION)
-
+export function ShopCover({ src, alt, priority = false, sizes = '100vw' }: ShopCoverProps) {
   return (
-    <>
-      {/* Backdrop: fills the banner, blurred so its crop doesn't matter. */}
-      <div className="absolute inset-0" aria-hidden="true">
-        <Image
-          src={backdropSrc}
-          alt=""
-          fill
-          // Cloudinary already serves a 64px variant; elsewhere ask Next for its smallest size.
-          sizes="64px"
-          unoptimized={cloudinary}
-          priority={priority}
-          className="scale-110 object-cover object-center blur-2xl"
-        />
-        <div className="absolute inset-0 bg-black/20" />
-      </div>
-
-      {/* Foreground: the whole cover, never cropped. */}
-      <div className={cn('absolute', foregroundClassName)}>
-        <Image
-          src={foregroundSrc}
-          alt={alt}
-          fill
-          sizes={sizes}
-          priority={priority}
-          className="object-contain object-center"
-        />
-      </div>
-    </>
+    <Image
+      src={cloudinaryUrl(src, COVER_TRANSFORMATION)}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      className="object-cover object-center"
+    />
   )
 }
